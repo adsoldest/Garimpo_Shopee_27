@@ -14,7 +14,6 @@
     "build:client": "tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "latest",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
