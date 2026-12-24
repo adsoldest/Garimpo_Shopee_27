@@ -36,6 +36,8 @@ export default function App() {
   });
   const [newListName, setNewListName] = useState("");
   const [activeList, setActiveList] = useState("Todas");
+  const [editingList, setEditingList] = useState("");
+  const [editListName, setEditListName] = useState("");
 
   function toggle(product: Product) {
     const next = selectedIds.has(product.itemId)
@@ -57,6 +59,45 @@ export default function App() {
     setLists(next);
     localStorage.setItem("garimpador:lists", JSON.stringify(next));
     setNewListName("");
+    setError("");
+  }
+
+  function startEditingList(listName: string) {
+    setEditingList(listName);
+    setEditListName(listName);
+    setError("");
+  }
+
+  function renameList(event: FormEvent) {
+    event.preventDefault();
+    const nextName = editListName.trim();
+    if (!editingList || !nextName) return;
+    if (lists.some(list => list !== editingList && list.toLocaleLowerCase("pt-BR") === nextName.toLocaleLowerCase("pt-BR"))) {
+      setError("Já existe uma lista com esse nome.");
+      return;
+    }
+    const nextLists = lists.map(list => list === editingList ? nextName : list);
+    const nextAssignments = Object.fromEntries(Object.entries(assignments).map(([itemId, listName]) => [itemId, listName === editingList ? nextName : listName]));
+    setLists(nextLists);
+    setAssignments(nextAssignments);
+    localStorage.setItem("garimpador:lists", JSON.stringify(nextLists));
+    localStorage.setItem("garimpador:assignments", JSON.stringify(nextAssignments));
+    if (activeList === editingList) setActiveList(nextName);
+    setEditingList("");
+    setEditListName("");
+    setError("");
+  }
+
+  function deleteList(listName: string) {
+    if (!window.confirm(`Excluir a lista "${listName}"? Os produtos permanecerão em Minha garimpagem e voltarão para "Sem lista".`)) return;
+    const nextLists = lists.filter(list => list !== listName);
+    const nextAssignments = Object.fromEntries(Object.entries(assignments).filter(([, assignedList]) => assignedList !== listName));
+    setLists(nextLists);
+    setAssignments(nextAssignments);
+    localStorage.setItem("garimpador:lists", JSON.stringify(nextLists));
+    localStorage.setItem("garimpador:assignments", JSON.stringify(nextAssignments));
+    if (activeList === listName) setActiveList("Todas");
+    if (editingList === listName) { setEditingList(""); setEditListName(""); }
     setError("");
   }
 
