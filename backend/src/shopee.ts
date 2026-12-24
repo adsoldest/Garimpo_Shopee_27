@@ -29,6 +29,7 @@ type SearchInput = {
 
 const query = `query ProductOfferV2(
   $keyword: String,
+  $listType: Int,
   $productCatId: Int,
   $sortType: Int,
   $page: Int,
@@ -36,6 +37,7 @@ const query = `query ProductOfferV2(
 ) {
   productOfferV2(
     keyword: $keyword,
+    listType: $listType,
     productCatId: $productCatId,
     sortType: $sortType,
     page: $page,
@@ -72,7 +74,7 @@ function signBody(body: string, timestamp: number) {
   const signature = crypto.createHash("sha256")
     .update(appId + timestamp + body + secret, "utf8")
     .digest("hex");
-  return `SHA256 Credential=${appId},Timestamp=${timestamp},Signature=${signature}`;
+  return `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${signature}`;
 }
 
 export async function searchShopeeProducts(input: SearchInput) {
@@ -85,6 +87,7 @@ export async function searchShopeeProducts(input: SearchInput) {
   const sortType = input.sort === "sales" ? 2 : input.sort === "commission" ? 5 : null;
   const variables = {
     keyword: input.keyword?.trim() || null,
+    listType: 0,
     productCatId: input.categoryId || null,
     sortType,
     page: Math.max(1, input.page || 1),
