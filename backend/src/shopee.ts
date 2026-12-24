@@ -27,7 +27,7 @@ export type ShopeeProduct = {
   priceDiscountRate: number;
   periodEndTime: number;
   shopId: string;
-  shopType: number;
+  shopType: number[];
 };
 
 type SearchInput = {
@@ -140,7 +140,7 @@ export async function searchShopeeProducts(input: SearchInput) {
     priceDiscountRate: Number(p.priceDiscountRate ?? 0),
     periodEndTime: Number(p.periodEndTime ?? 0),
     shopId: String(p.shopId ?? ""),
-    shopType: Number(p.shopType ?? 0)
+    shopType: Array.isArray(p.shopType) ? p.shopType.map(Number) : []
   }));
 
   const filtered = products.filter(p =>
