@@ -28,6 +28,14 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem("garimpador:selected") || "[]"); } catch { return []; }
   });
   const selectedIds = useMemo(() => new Set(selected.map(p => p.itemId)), [selected]);
+  const [lists, setLists] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("garimpador:lists") || "[]"); } catch { return []; }
+  });
+  const [assignments, setAssignments] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem("garimpador:assignments") || "{}"); } catch { return {}; }
+  });
+  const [newListName, setNewListName] = useState("");
+  const [activeList, setActiveList] = useState("Todas");
 
   function toggle(product: Product) {
     const next = selectedIds.has(product.itemId)
@@ -37,16 +45,39 @@ export default function App() {
     localStorage.setItem("garimpador:selected", JSON.stringify(next));
   }
 
+  function createList(event: React.FormEvent) {
+    event.preventDefault();
+    const name = newListName.trim();
+    if (!name) return;
+    if (lists.some(list => list.toLocaleLowerCase("pt-BR") === name.toLocaleLowerCase("pt-BR"))) {
+      setError("Já existe uma lista com esse nome.");
+      return;
+    }
+    const next = [...lists, name];
+    setLists(next);
+    localStorage.setItem("garimpador:lists", JSON.stringify(next));
+    setNewListName("");
+    setError("");
+  }
+
+  function assignToList(itemId: string, listName: string) {
+    const next = { ...assignments };
+    if (listName) next[itemId] = listName;
+    else delete next[itemId];
+    setAssignments(next);
+    localStorage.setItem("garimpador:assignments", JSON.stringify(next));
+  }
+
   function exportSelected() {
     if (!selected.length) return;
-    const headers = ["Produto", "Loja", "Preço mínimo (R$)", "Preço máximo (R$)", "Comissão (R$)", "Comissão (%)", "Vendas", "Link afiliado"];
+    const headers = ["Produto", "Loja", "Lista", "Preço mínimo (R$)", "Preço máximo (R$)", "Comissão (R$)", "Comissão (%)", "Vendas", "Link afiliado"];
     const safeCell = (value: string | number) => {
       let text = String(value ?? "");
       if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const rows = selected.map(p => [
-      p.productName, p.shopName, p.priceMin.toFixed(2).replace(".", ","),
+      p.productName, p.shopName, assignments[p.itemId] || "Sem lista", p.priceMin.toFixed(2).replace(".", ","),
       p.priceMax.toFixed(2).replace(".", ","), p.commission.toFixed(2).replace(".", ","),
       (p.commissionRate <= 1 ? p.commissionRate * 100 : p.commissionRate).toFixed(2).replace(".", ","),
       p.sales, p.offerLink || p.productLink
@@ -128,8 +159,18 @@ export default function App() {
       </article>)}
     </section>
 
-    <section className="panel saved-panel"><div className="section-heading"><div><h2>Minha garimpagem</h2><p>Produtos selecionados ficam salvos neste navegador.</p></div><div className="form-footer"><span className="saved-count">{selected.length} itens</span><button className="primary" onClick={exportSelected} disabled={selected.length === 0}>⇩  Exportar para Excel</button></div></div>
-      {selected.length === 0 ? <div className="empty">♡<p>Você ainda não selecionou produtos.</p></div> : <div className="saved-list">{selected.map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><button onClick={() => toggle(p)}>Remover</button></div>)}</div>}
+    <section className="panel saved-panel">
+      <div className="section-heading"><div><h2>Minha garimpagem</h2><p>Organize os produtos selecionados em listas personalizadas.</p></div><div className="form-footer"><span className="saved-count">{selected.length} itens</span><button className="primary" onClick={exportSelected} disabled={selected.length === 0}>⇩  Exportar para Excel</button></div></div>
+      <form className="list-tools" onSubmit={createList}>
+        <label>Nova lista<input value={newListName} onChange={e => setNewListName(e.target.value)} placeholder="Ex.: Casa e decoração, Beleza, Pets..." /></label>
+        <button className="save" type="submit" disabled={!newListName.trim()}>+ Criar lista</button>
+        <label>Exibir<select value={activeList} onChange={e => setActiveList(e.target.value)}><option value="Todas">Todas as listas</option><option value="Sem lista">Sem lista</option>{lists.map(list => <option key={list} value={list}>{list}</option>)}</select></label>
+      </form>
+      {selected.length === 0 ? <div className="empty">♡<p>Você ainda não selecionou produtos.</p></div> : (
+        <div className="saved-list">{selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><select aria-label={`Lista de ${p.productName}`} value={assignments[p.itemId] || ""} onChange={e => assignToList(p.itemId, e.target.value)}><option value="">Sem lista</option>{lists.map(list => <option key={list} value={list}>{list}</option>)}</select><button onClick={() => toggle(p)}>Remover</button></div>)}
+          {selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).length === 0 && <p className="hint">Nenhum produto nesta lista.</p>}
+        </div>
+      )}
     </section>
     <footer>Garimpador Shopee · Ferramenta independente para organização de ofertas de afiliados.</footer>
   </main>;
