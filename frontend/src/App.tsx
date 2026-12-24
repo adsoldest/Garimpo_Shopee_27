@@ -16,7 +16,7 @@ export default function App() {
   const [minCommission, setMinCommission] = useState("");
   const [minSales, setMinSales] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [sort, setSort] = useState("recent");
+  const [sort, setSort] = useState("relevance");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -80,7 +80,7 @@ export default function App() {
           <label>ID da categoria<input type="number" min="1" value={categoryId} onChange={e => setCategoryId(e.target.value)} placeholder="ID fornecido pela Shopee"/></label>
         </div>
         <div className="form-footer"><label className="sort-label">Ordenar por
-          <select value={sort} onChange={e => setSort(e.target.value)}><option value="recent">Mais recentes (data da oferta)</option><option value="sales">Mais vendidos</option><option value="commission">Maior comissão</option></select>
+          <select value={sort} onChange={e => setSort(e.target.value)}><option value="relevance">Relevância (Shopee)</option><option value="sales">Mais vendidos</option><option value="commission">Maior comissão</option></select>
         </label><button className="primary" disabled={loading}>{loading ? "Pesquisando..." : "⌕  Buscar produtos"}</button></div>
       </form>
       <p className="hint">A comissão e as vendas são estimativas/indicadores retornados pela Shopee e podem mudar.</p>
