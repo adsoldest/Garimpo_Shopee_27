@@ -42,7 +42,7 @@ export default function App() {
     const headers = ["Produto", "Loja", "Preço mínimo (R$)", "Preço máximo (R$)", "Comissão (R$)", "Comissão (%)", "Vendas", "Link afiliado"];
     const safeCell = (value: string | number) => {
       let text = String(value ?? "");
-      if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+      if (/^[=+@\-\t\r]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const rows = selected.map(p => [
@@ -51,7 +51,7 @@ export default function App() {
       (p.commissionRate <= 1 ? p.commissionRate * 100 : p.commissionRate).toFixed(2).replace(".", ","),
       p.sales, p.offerLink || p.productLink
     ]);
-    const csv = "\\uFEFF" + [headers, ...rows].map(row => row.map(safeCell).join(";")).join("\\r\\n");
+    const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(safeCell).join(";")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
