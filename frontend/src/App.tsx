@@ -8,7 +8,10 @@ type Product = {
 };
 
 const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const percent = (n: number) => `${n <= 1 ? n * 100 : n}%`;
+const percent = (n: number) => {
+  const value = n <= 1 ? n * 100 : n;
+  return `${Number(value.toFixed(2)).toLocaleString("pt-BR")}%`;
+};
 
 export default function App() {
   const [keyword, setKeyword] = useState("");
