@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: garimpador-shopee
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build && npm run build:server
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SHOPEE_APP_ID
+        value: "18307780144"
+      - key: SHOPEE_SECRET
+        sync: false
+      - key: SHOPEE_API_URL
+        value: https://open-api.affiliate.shopee.com.br/graphql
+      - key: DATABASE_URL
+        sync: false
