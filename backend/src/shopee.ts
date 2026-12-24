@@ -17,11 +17,6 @@ export type ShopeeProduct = {
   productCatIds: number[];
   shopName: string;
   ratingStar: number;
-  price: number;
-  appExistRate: number;
-  appNewRate: number;
-  webExistRate: number;
-  webNewRate: number;
   sellerCommissionRate: number;
   shopeeCommissionRate: number;
   priceDiscountRate: number;
@@ -35,43 +30,49 @@ type SearchInput = {
   categoryId?: number;
   page?: number;
   limit?: number;
-  sort?: "recent" | "sales" | "commission";
+  sort?: "relevance" | "sales" | "commission";
 };
 
-const query = `{
-  productOfferV2 {
+const query = `query ProductOffers(
+  $keyword: String,
+  $productCatId: Int,
+  $sortType: Int,
+  $page: Int,
+  $limit: Int
+) {
+  productOfferV2(
+    keyword: $keyword,
+    productCatId: $productCatId,
+    sortType: $sortType,
+    page: $page,
+    limit: $limit
+  ) {
     nodes {
       itemId
       commissionRate
-      appExistRate
-      appNewRate
-      webExistRate
-      webNewRate
+      sellerCommissionRate
+      shopeeCommissionRate
       commission
-      price
       sales
-      imageUrl
-      productName
-      shopName
-      productLink
-      offerLink
-      periodEndTime
-      periodStartTime
-      priceMin
       priceMax
+      priceMin
       productCatIds
       ratingStar
       priceDiscountRate
+      imageUrl
+      productName
       shopId
+      shopName
       shopType
-      sellerCommissionRate
-      shopeeCommissionRate
+      productLink
+      offerLink
+      periodStartTime
+      periodEndTime
     }
     pageInfo {
       page
       limit
       hasNextPage
-      scrollId
     }
   }
 }`;
@@ -91,10 +92,15 @@ export async function searchShopeeProducts(input: SearchInput) {
   const secret = process.env.SHOPEE_SECRET;
   if (!appId || !secret) throw new Error("Configure SHOPEE_APP_ID e SHOPEE_SECRET no ambiente do servidor.");
 
-  // Use the exact no-argument productOfferV2 query validated in the user's Open API Explorer.
-  // Keyword, category, thresholds and sorting are applied to the returned page until
-  // argument names and cursor pagination are confirmed against the account schema.
-  const body = JSON.stringify({ query });
+  const sortType = input.sort === "sales" ? 2 : input.sort === "commission" ? 5 : (input.keyword ? 1 : undefined);
+  const variables = {
+    ...(input.keyword ? { keyword: input.keyword } : {}),
+    ...(input.categoryId ? { productCatId: input.categoryId } : {}),
+    ...(sortType !== undefined ? { sortType } : {}),
+    page: Math.max(1, input.page || 1),
+    limit: Math.min(50, Math.max(1, input.limit || 20))
+  };
+  const body = JSON.stringify({ query, variables });
   const timestamp = Math.floor(Date.now() / 1000);
   const response = await fetch(endpoint, {
     method: "POST",
@@ -130,11 +136,6 @@ export async function searchShopeeProducts(input: SearchInput) {
     productCatIds: Array.isArray(p.productCatIds) ? p.productCatIds.map(Number) : [],
     shopName: String(p.shopName ?? ""),
     ratingStar: Number(p.ratingStar ?? 0),
-    price: Number(p.price ?? 0),
-    appExistRate: Number(p.appExistRate ?? 0),
-    appNewRate: Number(p.appNewRate ?? 0),
-    webExistRate: Number(p.webExistRate ?? 0),
-    webNewRate: Number(p.webNewRate ?? 0),
     sellerCommissionRate: Number(p.sellerCommissionRate ?? 0),
     shopeeCommissionRate: Number(p.shopeeCommissionRate ?? 0),
     priceDiscountRate: Number(p.priceDiscountRate ?? 0),
@@ -143,15 +144,8 @@ export async function searchShopeeProducts(input: SearchInput) {
     shopType: Array.isArray(p.shopType) ? p.shopType.map(Number) : []
   }));
 
-  const filtered = products.filter(p =>
-    (!input.keyword || p.productName.toLowerCase().includes(input.keyword.toLowerCase())) &&
-    (!input.categoryId || p.productCatIds.includes(input.categoryId))
-  );
-  if (input.sort === "recent") filtered.sort((a,b) => b.periodStartTime - a.periodStartTime);
-  if (input.sort === "sales") filtered.sort((a,b) => b.sales - a.sales);
-  if (input.sort === "commission") filtered.sort((a,b) => b.commission - a.commission);
   return {
-    products: filtered,
-    pageInfo: result.pageInfo ?? { page: input.page || 1, limit: input.limit || 20, hasNextPage: false }
+    products,
+    pageInfo: result.pageInfo ?? { page: variables.page, limit: variables.limit, hasNextPage: false }
   };
 }
