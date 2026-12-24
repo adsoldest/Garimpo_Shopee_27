@@ -17,6 +17,17 @@ export type ShopeeProduct = {
   productCatIds: number[];
   shopName: string;
   ratingStar: number;
+  price: number;
+  appExistRate: number;
+  appNewRate: number;
+  webExistRate: number;
+  webNewRate: number;
+  sellerCommissionRate: number;
+  shopeeCommissionRate: number;
+  priceDiscountRate: number;
+  periodEndTime: number;
+  shopId: string;
+  shopType: number;
 };
 
 type SearchInput = {
@@ -27,42 +38,40 @@ type SearchInput = {
   sort?: "recent" | "sales" | "commission";
 };
 
-const query = `query ProductOfferV2(
-  $keyword: String,
-  $listType: Int,
-  $productCatId: Int,
-  $sortType: Int,
-  $page: Int,
-  $limit: Int
-) {
-  productOfferV2(
-    keyword: $keyword,
-    listType: $listType,
-    productCatId: $productCatId,
-    sortType: $sortType,
-    page: $page,
-    limit: $limit
-  ) {
+const query = `{
+  productOfferV2 {
     nodes {
       itemId
-      productName
-      imageUrl
-      priceMin
-      priceMax
       commissionRate
+      appExistRate
+      appNewRate
+      webExistRate
+      webNewRate
       commission
+      price
       sales
+      imageUrl
+      productName
+      shopName
       productLink
       offerLink
+      periodEndTime
       periodStartTime
+      priceMin
+      priceMax
       productCatIds
-      shopName
       ratingStar
+      priceDiscountRate
+      shopId
+      shopType
+      sellerCommissionRate
+      shopeeCommissionRate
     }
     pageInfo {
       page
       limit
       hasNextPage
+      scrollId
     }
   }
 }`;
@@ -82,18 +91,10 @@ export async function searchShopeeProducts(input: SearchInput) {
   const secret = process.env.SHOPEE_SECRET;
   if (!appId || !secret) throw new Error("Configure SHOPEE_APP_ID e SHOPEE_SECRET no ambiente do servidor.");
 
-  // API sortType: 2 = mais vendidos; 5 = maior comissão, conforme integração de referência.
-  // "recentes" será ordenado localmente por periodStartTime, sem presumir sortType não confirmado.
-  const sortType = input.sort === "sales" ? 2 : input.sort === "commission" ? 5 : null;
-  const variables = {
-    keyword: input.keyword?.trim() || null,
-    listType: 0,
-    productCatId: input.categoryId || null,
-    sortType,
-    page: Math.max(1, input.page || 1),
-    limit: Math.min(50, Math.max(1, input.limit || 20))
-  };
-  const body = JSON.stringify({ query, variables });
+  // Use the exact no-argument productOfferV2 query validated in the user's Open API Explorer.
+  // Keyword, category, thresholds and sorting are applied to the returned page until
+  // argument names and cursor pagination are confirmed against the account schema.
+  const body = JSON.stringify({ query });
   const timestamp = Math.floor(Date.now() / 1000);
   const response = await fetch(endpoint, {
     method: "POST",
@@ -128,12 +129,29 @@ export async function searchShopeeProducts(input: SearchInput) {
     periodStartTime: Number(p.periodStartTime ?? 0),
     productCatIds: Array.isArray(p.productCatIds) ? p.productCatIds.map(Number) : [],
     shopName: String(p.shopName ?? ""),
-    ratingStar: Number(p.ratingStar ?? 0)
+    ratingStar: Number(p.ratingStar ?? 0),
+    price: Number(p.price ?? 0),
+    appExistRate: Number(p.appExistRate ?? 0),
+    appNewRate: Number(p.appNewRate ?? 0),
+    webExistRate: Number(p.webExistRate ?? 0),
+    webNewRate: Number(p.webNewRate ?? 0),
+    sellerCommissionRate: Number(p.sellerCommissionRate ?? 0),
+    shopeeCommissionRate: Number(p.shopeeCommissionRate ?? 0),
+    priceDiscountRate: Number(p.priceDiscountRate ?? 0),
+    periodEndTime: Number(p.periodEndTime ?? 0),
+    shopId: String(p.shopId ?? ""),
+    shopType: Number(p.shopType ?? 0)
   }));
 
-  if (input.sort === "recent") products.sort((a,b) => b.periodStartTime - a.periodStartTime);
+  const filtered = products.filter(p =>
+    (!input.keyword || p.productName.toLowerCase().includes(input.keyword.toLowerCase())) &&
+    (!input.categoryId || p.productCatIds.includes(input.categoryId))
+  );
+  if (input.sort === "recent") filtered.sort((a,b) => b.periodStartTime - a.periodStartTime);
+  if (input.sort === "sales") filtered.sort((a,b) => b.sales - a.sales);
+  if (input.sort === "commission") filtered.sort((a,b) => b.commission - a.commission);
   return {
-    products,
-    pageInfo: result.pageInfo ?? { page: variables.page, limit: variables.limit, hasNextPage: false }
+    products: filtered,
+    pageInfo: result.pageInfo ?? { page: input.page || 1, limit: input.limit || 20, hasNextPage: false }
   };
 }
