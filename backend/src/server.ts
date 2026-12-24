@@ -41,7 +41,7 @@ app.get("/api/products", async (req, res) => {
 });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distPath = path.resolve(__dirname, "../../dist");
+const distPath = path.resolve(__dirname, "../dist");
 app.use(express.static(distPath));
 app.get("*", (_req, res) => res.sendFile(path.join(distPath, "index.html")));
 
