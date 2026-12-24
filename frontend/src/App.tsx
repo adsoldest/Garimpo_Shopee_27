@@ -37,6 +37,32 @@ export default function App() {
     localStorage.setItem("garimpador:selected", JSON.stringify(next));
   }
 
+  function exportSelected() {
+    if (!selected.length) return;
+    const headers = ["Produto", "Loja", "Preço mínimo (R$)", "Preço máximo (R$)", "Comissão (R$)", "Comissão (%)", "Vendas", "Link afiliado"];
+    const safeCell = (value: string | number) => {
+      let text = String(value ?? "");
+      if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const rows = selected.map(p => [
+      p.productName, p.shopName, p.priceMin.toFixed(2).replace(".", ","),
+      p.priceMax.toFixed(2).replace(".", ","), p.commission.toFixed(2).replace(".", ","),
+      (p.commissionRate <= 1 ? p.commissionRate * 100 : p.commissionRate).toFixed(2).replace(".", ","),
+      p.sales, p.offerLink || p.productLink
+    ]);
+    const csv = "\\uFEFF" + [headers, ...rows].map(row => row.map(safeCell).join(";")).join("\\r\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `minha-garimpagem-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function search(nextPage = 1) {
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
@@ -102,7 +128,7 @@ export default function App() {
       </article>)}
     </section>
 
-    <section className="panel saved-panel"><div className="section-heading"><div><h2>Minha garimpagem</h2><p>Produtos selecionados ficam salvos neste navegador.</p></div><span className="saved-count">{selected.length} itens</span></div>
+    <section className="panel saved-panel"><div className="section-heading"><div><h2>Minha garimpagem</h2><p>Produtos selecionados ficam salvos neste navegador.</p></div><div className="form-footer"><span className="saved-count">{selected.length} itens</span><button className="primary" onClick={exportSelected} disabled={selected.length === 0}>⇩  Exportar para Excel</button></div></div>
       {selected.length === 0 ? <div className="empty">♡<p>Você ainda não selecionou produtos.</p></div> : <div className="saved-list">{selected.map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><button onClick={() => toggle(p)}>Remover</button></div>)}</div>}
     </section>
     <footer>Garimpador Shopee · Ferramenta independente para organização de ofertas de afiliados.</footer>
