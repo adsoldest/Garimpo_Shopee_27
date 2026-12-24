@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
 type Product = {
   itemId: string; productName: string; imageUrl: string;
@@ -45,7 +45,7 @@ export default function App() {
     localStorage.setItem("garimpador:selected", JSON.stringify(next));
   }
 
-  function createList(event: React.FormEvent) {
+  function createList(event: FormEvent) {
     event.preventDefault();
     const name = newListName.trim();
     if (!name) return;
