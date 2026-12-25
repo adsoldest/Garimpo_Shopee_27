@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type Product = {
   itemId: string; productName: string; imageUrl: string;
@@ -14,6 +14,11 @@ const percent = (n: number) => {
 };
 
 export default function App() {
+  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("garimpador:theme") === "dark" ? "dark" : "light");
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("garimpador:theme", theme);
+  }, [theme]);
   const [keyword, setKeyword] = useState("");
   const [minRate, setMinRate] = useState("");
   const [minCommission, setMinCommission] = useState("");
@@ -159,7 +164,7 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><span className="brand-icon">S</span><div><strong>Garimpador Shopee</strong><small>Encontre produtos para seus próximos vídeos</small></div></div>
-      <div className="saved-count">♥ {selected.length} selecionados</div>
+      <div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "light" ? "dark" : "light")} aria-label={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"} title={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"}>{theme === "light" ? "☾" : "☀"} <span>{theme === "light" ? "Modo escuro" : "Modo claro"}</span></button><div className="saved-count">♥ {selected.length} selecionados</div></div>
     </header>
 
     <section className="hero">
