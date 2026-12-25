@@ -9,7 +9,9 @@ app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, app: "garimpador-shopee" }));
 
-\n\nlet categoriesCache: { categories: Array<{ id: number; name: string; depth: number; path: string }>; expiresAt: number } | null = null;
+
+
+let categoriesCache: { categories: Array<{ id: number; name: string; depth: number; path: string }>; expiresAt: number } | null = null;
 
 app.get("/api/categories", async (_req, res) => {
   try {
