@@ -18,31 +18,47 @@ app.get("/api/categories", async (_req, res) => {
     if (categoriesCache && categoriesCache.expiresAt > Date.now()) {
       return res.json({ categories: categoriesCache.categories });
     }
-    const response = await fetch("https://seller.shopee.com.br/help/api/v3/global_category/list/", {
-      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 GarimpadorShopee/1.0" },
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!response.ok) throw new Error(`Fonte de categorias respondeu HTTP ${response.status}.`);
-    const payload = await response.json() as any;
-    if (payload.code !== 0 || !Array.isArray(payload.data?.global_cats)) {
-      throw new Error("A Shopee retornou um formato de categorias inesperado.");
-    }
+    const baseUrl = "https://seller.shopee.com.br/help/api/v3/global_category/list/";
+    const pageSize = 100;
     const byId = new Map<number, { id: number; name: string; depth: number; path: string }>();
-    for (const category of payload.data.global_cats) {
-      const nodes = Array.isArray(category.path) ? [...category.path] : [];
-      if (category.category_id && !nodes.some((node: any) => Number(node.category_id) === Number(category.category_id))) {
-        nodes.push({ category_id: category.category_id, category_name: category.category_name });
-      }
-      const names: string[] = [];
-      nodes.forEach((node: any, index: number) => {
-        const id = Number(node.category_id);
-        const name = String(node.category_name || "").trim();
-        if (!Number.isFinite(id) || !name) return;
-        names[index] = name;
-        const path = names.slice(0, index + 1).join(" › ");
-        if (!byId.has(id)) byId.set(id, { id, name, depth: index, path });
+    let total = Number.POSITIVE_INFINITY;
+    let loaded = 0;
+
+    for (let page = 1; loaded < total; page++) {
+      const response = await fetch(`${baseUrl}?page=${page}&size=${pageSize}`, {
+        headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 GarimpadorShopee/1.0" },
+        signal: AbortSignal.timeout(20000)
       });
+      if (!response.ok) throw new Error(`Fonte de categorias respondeu HTTP ${response.status} na página ${page}.`);
+      const payload = await response.json() as any;
+      if (payload.code !== 0 || !Array.isArray(payload.data?.global_cats)) {
+        throw new Error("A Shopee retornou um formato de categorias inesperado.");
+      }
+
+      total = Number(payload.data.total || 0);
+      const pageCategories = payload.data.global_cats;
+      if (pageCategories.length === 0) break;
+      loaded += pageCategories.length;
+
+      for (const category of pageCategories) {
+        const nodes = Array.isArray(category.path) ? [...category.path] : [];
+        if (category.category_id && !nodes.some((node: any) => Number(node.category_id) === Number(category.category_id))) {
+          nodes.push({ category_id: category.category_id, category_name: category.category_name });
+        }
+        const names: string[] = [];
+        nodes.forEach((node: any, index: number) => {
+          const id = Number(node.category_id);
+          const name = String(node.category_name || "").trim();
+          if (!Number.isFinite(id) || !name) return;
+          names[index] = name;
+          const path = names.slice(0, index + 1).join(" › ");
+          if (!byId.has(id)) byId.set(id, { id, name, depth: index, path });
+        });
+      }
+
+      if (pageCategories.length < pageSize) break;
     }
+    if (byId.size === 0) throw new Error("A Shopee não retornou categorias.");
     const categories = Array.from(byId.values()).sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
     categoriesCache = { categories, expiresAt: Date.now() + 6 * 60 * 60 * 1000 };
     res.json({ categories });
