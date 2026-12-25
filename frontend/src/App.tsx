@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import logo from "./public/Logo.png";
 
-type Product = {
+type CategoryOption = { id: number; name: string; depth: number; path: string };\n\ntype Product = {
   itemId: string; productName: string; imageUrl: string;
   priceMin: number; priceMax: number; commissionRate: number;
   commission: number; sales: number; productLink: string; offerLink: string;
@@ -24,7 +24,7 @@ export default function App() {
   const [minRate, setMinRate] = useState("");
   const [minCommission, setMinCommission] = useState("");
   const [minSales, setMinSales] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState("");\n  const [categories, setCategories] = useState<CategoryOption[]>([]);\n  const [categoriesLoading, setCategoriesLoading] = useState(true);\n  const [categoriesError, setCategoriesError] = useState("");\n  useEffect(() => {\n    let active = true;\n    fetch("/api/categories").then(async response => {\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as categorias.");\n      if (active) setCategories(data.categories || []);\n    }).catch(error => {\n      if (active) setCategoriesError(error instanceof Error ? error.message : "Falha ao carregar categorias.");\n    }).finally(() => { if (active) setCategoriesLoading(false); });\n    return () => { active = false; };\n  }, []);
   const [sort, setSort] = useState("relevance");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
