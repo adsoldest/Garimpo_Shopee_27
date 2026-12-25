@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import logo from "./public/Logo.png";
 
-type CategoryOption = { id: number; name: string; depth: number; path: string };\n\ntype Product = {
+type CategoryOption = { id: number; name: string; depth: number; path: string };
+
+type Product = {
   itemId: string; productName: string; imageUrl: string;
   priceMin: number; priceMax: number; commissionRate: number;
   commission: number; sales: number; productLink: string; offerLink: string;
