@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import logo from "./public/Logo.png";
 
 type Product = {
   itemId: string; productName: string; imageUrl: string;
@@ -163,7 +164,7 @@ export default function App() {
 
   return <main className="shell">
     <header className="topbar">
-      <div className="brand"><span className="brand-icon">S</span><div><strong>Garimpador Shopee</strong><small>Encontre produtos para seus próximos vídeos</small></div></div>
+      <div className="brand"><img className="brand-logo" src={logo} alt="Logo do Garimpador Shopee" /><div><strong>Garimpador Shopee</strong><small>Encontre produtos para seus próximos vídeos</small></div></div>
       <div className="topbar-actions"><button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "light" ? "dark" : "light")} aria-label={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"} title={theme === "light" ? "Ativar tema escuro" : "Ativar tema claro"}>{theme === "light" ? "☾" : "☀"} <span>{theme === "light" ? "Modo escuro" : "Modo claro"}</span></button><div className="saved-count">♥ {selected.length} selecionados</div></div>
     </header>
 
