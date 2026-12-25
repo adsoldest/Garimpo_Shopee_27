@@ -24,7 +24,21 @@ export default function App() {
   const [minRate, setMinRate] = useState("");
   const [minCommission, setMinCommission] = useState("");
   const [minSales, setMinSales] = useState("");
-  const [categoryId, setCategoryId] = useState("");\n  const [categories, setCategories] = useState<CategoryOption[]>([]);\n  const [categoriesLoading, setCategoriesLoading] = useState(true);\n  const [categoriesError, setCategoriesError] = useState("");\n  useEffect(() => {\n    let active = true;\n    fetch("/api/categories").then(async response => {\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as categorias.");\n      if (active) setCategories(data.categories || []);\n    }).catch(error => {\n      if (active) setCategoriesError(error instanceof Error ? error.message : "Falha ao carregar categorias.");\n    }).finally(() => { if (active) setCategoriesLoading(false); });\n    return () => { active = false; };\n  }, []);
+  const [categoryId, setCategoryId] = useState("");
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/categories").then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível carregar as categorias.");
+      if (active) setCategories(data.categories || []);
+    }).catch(error => {
+      if (active) setCategoriesError(error instanceof Error ? error.message : "Falha ao carregar categorias.");
+    }).finally(() => { if (active) setCategoriesLoading(false); });
+    return () => { active = false; };
+  }, []);
   const [sort, setSort] = useState("relevance");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
@@ -177,6 +191,13 @@ export default function App() {
     <section className="panel filters">
       <div className="section-heading"><div><h2>Pesquisar produtos</h2><p>Combine palavra-chave e filtros para refinar os resultados.</p></div></div>
       <form onSubmit={e => { e.preventDefault(); search(1); }}>
+        <label className="search-label">Categoria
+          <select value={categoryId} onChange={e => setCategoryId(e.target.value)} disabled={categoriesLoading}>
+            <option value="">{categoriesLoading ? "Carregando categorias..." : "Todas as categorias"}</option>
+            {categories.map(category => <option key={category.id} value={category.id}>{`${"　".repeat(category.depth)}${category.depth ? "↳ " : ""}${category.name}`}</option>)}
+          </select>
+        </label>
+        {categoriesError && <p className="hint">Não foi possível carregar as categorias: {categoriesError}</p>}
         <label className="search-label">Palavra-chave
           <input value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="Ex.: organizador de cozinha, skincare, pet..." />
         </label>
@@ -184,7 +205,6 @@ export default function App() {
           <label>Comissão mínima (%)<input type="number" min="0" step="0.1" value={minRate} onChange={e => setMinRate(e.target.value)} placeholder="Ex.: 10"/></label>
           <label>Comissão mínima (R$)<input type="number" min="0" step="0.01" value={minCommission} onChange={e => setMinCommission(e.target.value)} placeholder="Ex.: 5,00"/></label>
           <label>Vendas mínimas<input type="number" min="0" step="1" value={minSales} onChange={e => setMinSales(e.target.value)} placeholder="Ex.: 100"/></label>
-          <label>ID da categoria<input type="number" min="1" value={categoryId} onChange={e => setCategoryId(e.target.value)} placeholder="ID fornecido pela Shopee"/></label>
         </div>
         <div className="form-footer"><label className="sort-label">Ordenar por
           <select value={sort} onChange={e => setSort(e.target.value)}><option value="relevance">Relevância (Shopee)</option><option value="sales">Mais vendidos</option><option value="commission">Maior comissão</option></select>
