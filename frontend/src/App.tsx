@@ -27,6 +27,7 @@ export default function App() {
   const [minCommission, setMinCommission] = useState("");
   const [minSales, setMinSales] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [categorySearch, setCategorySearch] = useState("");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState("");
@@ -194,10 +195,24 @@ export default function App() {
       <div className="section-heading"><div><h2>Pesquisar produtos</h2><p>Combine palavra-chave e filtros para refinar os resultados.</p></div></div>
       <form onSubmit={e => { e.preventDefault(); search(1); }}>
         <label className="search-label">Categoria
-          <select value={categoryId} onChange={e => setCategoryId(e.target.value)} disabled={categoriesLoading}>
-            <option value="">{categoriesLoading ? "Carregando categorias..." : "Todas as categorias"}</option>
-            {categories.map(category => <option key={category.id} value={category.id}>{`${"　".repeat(category.depth)}${category.depth ? "↳ " : ""}${category.name}`}</option>)}
-          </select>
+          <input
+            list="category-options"
+            value={categorySearch}
+            onChange={e => {
+              const value = e.target.value;
+              setCategorySearch(value);
+              const match = categories.find(category => category.path.toLocaleLowerCase("pt-BR") === value.trim().toLocaleLowerCase("pt-BR"));
+              setCategoryId(match ? String(match.id) : "");
+            }}
+            disabled={categoriesLoading}
+            placeholder={categoriesLoading ? "Carregando categorias..." : "Digite para buscar uma categoria..."}
+            autoComplete="off"
+          />
+          <datalist id="category-options">
+            <option value="Todas as categorias" />
+            {categories.map(category => <option key={category.id} value={category.path} />)}
+          </datalist>
+          {categoryId && <button type="button" className="text-button" onClick={() => { setCategoryId(""); setCategorySearch(""); }}>Limpar categoria</button>}
         </label>
         {categoriesError && <p className="hint">Não foi possível carregar as categorias: {categoriesError}</p>}
         <label className="search-label">Palavra-chave
