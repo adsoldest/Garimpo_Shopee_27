@@ -5,3 +5,28 @@
 
 
 .list-management{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;padding:15px;background:#fff;border:1px solid #eee8e1;border-radius:12px}.list-management>strong{font-size:12px;color:#61574f;margin-bottom:2px}.managed-list{display:flex;align-items:center;gap:12px;padding:8px 10px;background:#faf8f5;border-radius:8px;font-size:13px}.managed-list span{flex:1;overflow-wrap:anywhere}.managed-list>button,.rename-list-form>button{border:1px solid #e8e1da;background:white;color:#6c5f55;border-radius:7px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer}.managed-list>button.delete-list{color:#d94b1b;border-color:#f2c9b8}.rename-list-form{display:flex;align-items:center;gap:8px;width:100%}.rename-list-form input{height:36px;min-width:0;flex:1;border:1px solid #e8e1da;border-radius:8px;padding:0 10px;font:inherit}.rename-list-form .save{border-color:#f4511e;color:#e64c1d;font-weight:700}.rename-list-form button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:560px){.managed-list{flex-wrap:wrap}.managed-list span{flex-basis:100%}.rename-list-form{flex-wrap:wrap}.rename-list-form input{flex-basis:100%}}
+
+
+/* Alternância entre tema claro e escuro */
+:root[data-theme="dark"]{color-scheme:dark;background:#171513;color:#eee8e2}
+:root[data-theme="dark"] body{background:#171513;color:#eee8e2}
+:root[data-theme="dark"] .topbar{border-color:#39332e}
+:root[data-theme="dark"] .brand small,:root[data-theme="dark"] .section-heading p,:root[data-theme="dark"] .results-head p,:root[data-theme="dark"] .hint,:root[data-theme="dark"] footer{color:#a99d93}
+:root[data-theme="dark"] .panel,:root[data-theme="dark"] .product-card,:root[data-theme="dark"] .product-info,:root[data-theme="dark"] .list-management{background:#24211e;border-color:#39332e;color:#eee8e2}
+:root[data-theme="dark"] .hero{background:#302923}
+:root[data-theme="dark"] .search-label,:root[data-theme="dark"] .filter-grid label,:root[data-theme="dark"] .sort-label,:root[data-theme="dark"] .list-tools label{color:#d0c5bb}
+:root[data-theme="dark"] .search-label input,:root[data-theme="dark"] .filter-grid input,:root[data-theme="dark"] select,:root[data-theme="dark"] .list-tools input,:root[data-theme="dark"] .list-tools select,:root[data-theme="dark"] .saved-row select,:root[data-theme="dark"] .rename-list-form input{background:#302c28;color:#f2ece6;border-color:#50473f}
+:root[data-theme="dark"] .product-image{background:#302c28}
+:root[data-theme="dark"] .product-image img{mix-blend-mode:normal}
+:root[data-theme="dark"] .metrics{border-color:#403932}
+:root[data-theme="dark"] .metrics small{color:#b7aaa0}
+:root[data-theme="dark"] .saved-row,:root[data-theme="dark"] .list-tools,:root[data-theme="dark"] .managed-list{background:#302c28;border-color:#403932;color:#eee8e2}
+:root[data-theme="dark"] .managed-list>button,:root[data-theme="dark"] .rename-list-form>button,:root[data-theme="dark"] .pagination button{background:#39332e;color:#eee8e2;border-color:#50473f}
+:root[data-theme="dark"] .card-actions button,:root[data-theme="dark"] .list-tools .save,:root[data-theme="dark"] .rename-list-form .save{background:#302923;color:#ff9c75;border-color:#a94b2c}
+:root[data-theme="dark"] .notice{background:#3a2820;border-color:#70402e;color:#ffc2a5}
+:root[data-theme="dark"] .saved-count{background:#493026;color:#ffb08f}
+:root[data-theme="dark"] .theme-toggle{background:#302c28;color:#f5d6a7;border-color:#50473f}
+.topbar-actions{display:flex;align-items:center;gap:12px}
+.theme-toggle{display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid #e8e1da;border-radius:20px;background:#fff;color:#61574f;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.theme-toggle:hover{border-color:#f4511e}
+@media(max-width:560px){.topbar-actions{gap:6px}.theme-toggle{width:38px;justify-content:center;padding:0}.theme-toggle span{display:none}}
