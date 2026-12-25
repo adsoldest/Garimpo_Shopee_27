@@ -9,7 +9,48 @@ app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, app: "garimpador-shopee" }));
 
-\n\nlet categoriesCache: { categories: Array<{ id: number; name: string; depth: number; path: string }>; expiresAt: number } | null = null;\n\napp.get("/api/categories", async (_req, res) => {\n  try {\n    if (categoriesCache && categoriesCache.expiresAt > Date.now()) {\n      return res.json({ categories: categoriesCache.categories });\n    }\n    const response = await fetch("https://seller.shopee.com.br/help/api/v3/global_category/list/", {\n      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 GarimpadorShopee/1.0" },\n      signal: AbortSignal.timeout(15000)\n    });\n    if (!response.ok) throw new Error(`Fonte de categorias respondeu HTTP ${response.status}.`);\n    const payload = await response.json() as any;\n    if (payload.code !== 0 || !Array.isArray(payload.data?.global_cats)) {\n      throw new Error("A Shopee retornou um formato de categorias inesperado.");\n    }\n    const byId = new Map<number, { id: number; name: string; depth: number; path: string }>();\n    for (const category of payload.data.global_cats) {\n      const nodes = Array.isArray(category.path) ? [...category.path] : [];\n      if (category.category_id && !nodes.some((node: any) => Number(node.category_id) === Number(category.category_id))) {\n        nodes.push({ category_id: category.category_id, category_name: category.category_name });\n      }\n      const names: string[] = [];\n      nodes.forEach((node: any, index: number) => {\n        const id = Number(node.category_id);\n        const name = String(node.category_name || "").trim();\n        if (!Number.isFinite(id) || !name) return;\n        names[index] = name;\n        const path = names.slice(0, index + 1).join(" › ");\n        if (!byId.has(id)) byId.set(id, { id, name, depth: index, path });\n      });\n    }\n    const categories = Array.from(byId.values()).sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));\n    categoriesCache = { categories, expiresAt: Date.now() + 6 * 60 * 60 * 1000 };\n    res.json({ categories });\n  } catch (error) {\n    const message = error instanceof Error ? error.message : "Erro ao carregar categorias.";\n    res.status(502).json({ error: message });\n  }\n});\n\napp.get("/api/products", async (req, res) => {
+\n\nlet categoriesCache: { categories: Array<{ id: number; name: string; depth: number; path: string }>; expiresAt: number } | null = null;
+
+app.get("/api/categories", async (_req, res) => {
+  try {
+    if (categoriesCache && categoriesCache.expiresAt > Date.now()) {
+      return res.json({ categories: categoriesCache.categories });
+    }
+    const response = await fetch("https://seller.shopee.com.br/help/api/v3/global_category/list/", {
+      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 GarimpadorShopee/1.0" },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error(`Fonte de categorias respondeu HTTP ${response.status}.`);
+    const payload = await response.json() as any;
+    if (payload.code !== 0 || !Array.isArray(payload.data?.global_cats)) {
+      throw new Error("A Shopee retornou um formato de categorias inesperado.");
+    }
+    const byId = new Map<number, { id: number; name: string; depth: number; path: string }>();
+    for (const category of payload.data.global_cats) {
+      const nodes = Array.isArray(category.path) ? [...category.path] : [];
+      if (category.category_id && !nodes.some((node: any) => Number(node.category_id) === Number(category.category_id))) {
+        nodes.push({ category_id: category.category_id, category_name: category.category_name });
+      }
+      const names: string[] = [];
+      nodes.forEach((node: any, index: number) => {
+        const id = Number(node.category_id);
+        const name = String(node.category_name || "").trim();
+        if (!Number.isFinite(id) || !name) return;
+        names[index] = name;
+        const path = names.slice(0, index + 1).join(" › ");
+        if (!byId.has(id)) byId.set(id, { id, name, depth: index, path });
+      });
+    }
+    const categories = Array.from(byId.values()).sort((a, b) => a.path.localeCompare(b.path, "pt-BR"));
+    categoriesCache = { categories, expiresAt: Date.now() + 6 * 60 * 60 * 1000 };
+    res.json({ categories });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erro ao carregar categorias.";
+    res.status(502).json({ error: message });
+  }
+});
+
+app.get("/api/products", async (req, res) => {
   try {
     const categoryId = req.query.categoryId ? Number(req.query.categoryId) : undefined;
     const page = req.query.page ? Number(req.query.page) : 1;
