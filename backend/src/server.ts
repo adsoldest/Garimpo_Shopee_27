@@ -27,7 +27,8 @@ app.post("/api/analyze-image", async (req, res) => {
       return res.status(400).json({ error: "A imagem está vazia ou excede o limite de 3 MB." });
     }
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent", {
+    const geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent";
+    const geminiRequest: RequestInit = {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
@@ -38,7 +39,14 @@ app.post("/api/analyze-image", async (req, res) => {
         generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 512 }
       }),
       signal: AbortSignal.timeout(25000)
-    });
+    };
+
+    let response = await fetch(geminiUrl, geminiRequest);
+    if (response.status === 503) {
+      console.warn("[analyze-image] Gemini HTTP 503; aguardando 3 segundos antes de uma única nova tentativa.");
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      response = await fetch(geminiUrl, geminiRequest);
+    }
 
     if (!response.ok) {
       const detail = await response.text();
