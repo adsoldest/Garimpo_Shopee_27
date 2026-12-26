@@ -23,6 +23,11 @@ export default function App() {
     localStorage.setItem("garimpador:theme", theme);
   }, [theme]);
   const [keyword, setKeyword] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoDescription, setPhotoDescription] = useState("");
+  const [photoKeywords, setPhotoKeywords] = useState<string[]>([]);
   const [minRate, setMinRate] = useState("");
   const [minCommission, setMinCommission] = useState("");
   const [minSales, setMinSales] = useState("");
@@ -158,10 +163,71 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
-  async function search(nextPage = 1) {
+
+  function choosePhoto(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Envie uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("A foto deve ter no máximo 10 MB antes da compressão.");
+      return;
+    }
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setPhotoDescription("");
+    setPhotoKeywords([]);
+    setError("");
+  }
+
+  async function searchByPhoto() {
+    if (!photoFile || photoBusy) return;
+    setPhotoBusy(true);
+    setError("");
+    try {
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Não foi possível abrir essa imagem."));
+        img.src = URL.createObjectURL(photoFile);
+      });
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Seu navegador não conseguiu preparar a imagem.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      const imageBase64 = dataUrl.split(",")[1];
+      if (!imageBase64 || imageBase64.length > 4_000_000) throw new Error("A imagem ficou muito grande. Escolha uma foto menor.");
+      const response = await fetch("/api/analyze-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mimeType: "image/jpeg", imageBase64 })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível analisar a foto.");
+      const terms = Array.isArray(data.keywords) ? data.keywords.join(" ") : "";
+      if (!terms.trim()) throw new Error("Não foram identificados termos de pesquisa nessa foto.");
+      setPhotoDescription(data.description || "");
+      setPhotoKeywords(data.keywords || []);
+      setKeyword(terms);
+      setCategoryId("");
+      setCategorySearch("");
+      await search(1, terms);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Falha na pesquisa por foto.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function search(nextPage = 1, keywordOverride?: string) {
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
-      keyword, sort, page: String(nextPage), limit: "30",
+      keyword: keywordOverride ?? keyword, sort, page: String(nextPage), limit: "30",
       ...(minRate ? { minRate } : {}),
       ...(minCommission ? { minCommission } : {}),
       ...(minSales ? { minSales } : {}),
@@ -189,6 +255,20 @@ export default function App() {
       <div><span className="eyebrow">CENTRAL DE GARIMPAGEM</span><h1>Encontre seu próximo<br/><em>produto campeão.</em></h1>
       <p>Pesquise ofertas, compare comissões e salve os produtos que deseja divulgar na Shopee Vídeos.</p></div>
       <div className="hero-mark">✦</div>
+    </section>
+
+
+    <section className="panel photo-search">
+      <div className="section-heading"><div><h2>Pesquisar por foto</h2><p>Envie uma imagem e a IA identifica o produto para pesquisar na Shopee.</p></div></div>
+      <div className="photo-controls">
+        <label className="photo-upload">Escolher foto
+          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => choosePhoto(e.target.files?.[0])} />
+        </label>
+        {photoPreview && <img className="photo-preview" src={photoPreview} alt="Prévia da foto selecionada" />}
+        <button className="primary" type="button" onClick={searchByPhoto} disabled={!photoFile || photoBusy}>{photoBusy ? "Identificando produto..." : "✦ Identificar e pesquisar"}</button>
+      </div>
+      {photoDescription && <div className="photo-detected"><strong>Produto identificado:</strong> {photoDescription}<p><strong>Termos de busca:</strong> {photoKeywords.join(" · ")}</p></div>}
+      <p className="hint">A foto é analisada pelo Gemini Helium no nível gratuito. Se a cota gratuita estiver indisponível, a pesquisa será interrompida — não haverá cobrança nem uso de serviço pago.</p>
     </section>
 
     <section className="panel filters">
