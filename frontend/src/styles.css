@@ -34,3 +34,14 @@
 .search-label select{width:100%;height:44px;border:1px solid #e8e1da;border-radius:10px;padding:0 13px;font:inherit;color:#342d28;background:#fff;outline:none}
 .search-label select:focus{border-color:#f4511e}
 :root[data-theme="dark"] .search-label select{background:#302c28;color:#f2ece6;border-color:#50473f}
+
+
+.photo-controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.photo-upload{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px dashed #d7b6a5;border-radius:10px;color:#b94722;font-size:13px;font-weight:700;cursor:pointer}
+.photo-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.photo-preview{width:104px;height:104px;object-fit:contain;background:#f4f1ed;border:1px solid #eee8e1;border-radius:12px}
+.photo-detected{margin-top:14px;padding:13px 15px;background:#faf8f5;border-radius:10px;font-size:13px;line-height:1.5}
+.photo-detected p{margin:6px 0 0;color:#a94b2c}
+:root[data-theme="dark"] .photo-upload{color:#ffb08f;border-color:#8e5944}
+:root[data-theme="dark"] .photo-preview{background:#302c28;border-color:#50473f}
+:root[data-theme="dark"] .photo-detected{background:#302c28;color:#eee8e2}
