@@ -23,6 +23,19 @@ export default function App() {
     localStorage.setItem("garimpador:theme", theme);
   }, [theme]);
   const [keyword, setKeyword] = useState("");
+  const [subId, setSubId] = useState(() => localStorage.getItem("garimpador:subId") || "");
+  useEffect(() => { localStorage.setItem("garimpador:subId", subId.trim()); }, [subId]);
+  function affiliateLink(product: Product) {
+    const link = product.offerLink || product.productLink;
+    if (!subId.trim() || !link) return link;
+    try {
+      const url = new URL(link);
+      url.searchParams.set("sub_id", subId.trim());
+      return url.toString();
+    } catch {
+      return link;
+    }
+  }
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -271,6 +284,14 @@ export default function App() {
       <p className="hint">A foto é analisada pelo Gemini Helium no nível gratuito. Se a cota gratuita estiver indisponível, a pesquisa será interrompida — não haverá cobrança nem uso de serviço pago.</p>
     </section>
 
+    <section className="panel subid-panel">
+      <div className="section-heading"><div><h2>Identificação do afiliado</h2><p>Informe um Sub_id para acompanhar a origem dos acessos e conversões dos seus links.</p></div></div>
+      <label className="search-label">Sub_id
+        <input value={subId} onChange={e => setSubId(e.target.value)} placeholder="Ex.: videos_soraya_dezembro" autoComplete="off" />
+      </label>
+      <p className="hint">Este identificador será aplicado aos links de todos os produtos, inclusive em Minha garimpagem. Deixe em branco para usar os links originais.</p>
+    </section>
+
     <section className="panel filters">
       <div className="section-heading"><div><h2>Pesquisar produtos</h2><p>Combine palavra-chave e filtros para refinar os resultados.</p></div></div>
       <form onSubmit={e => { e.preventDefault(); search(1); }}>
@@ -318,7 +339,7 @@ export default function App() {
         <div className="product-info"><small>{p.shopName || "Oferta Shopee"}</small><h3>{p.productName}</h3>
           <div className="price">{p.priceMin === p.priceMax ? money(p.priceMin) : `${money(p.priceMin)} – ${money(p.priceMax)}`}</div>
           <div className="metrics"><div><small>Comissão</small><b>{money(p.commission)}</b><span>{percent(p.commissionRate)}</span></div><div><small>Vendas</small><b>{p.sales.toLocaleString("pt-BR")}</b></div></div>
-          <div className="card-actions"><button className="save" onClick={() => toggle(p)}>{selectedIds.has(p.itemId) ? "Remover" : "Selecionar"}</button><a href={p.offerLink || p.productLink} target="_blank" rel="noreferrer">Ver na Shopee ↗</a></div>
+          <div className="card-actions"><button className="save" onClick={() => toggle(p)}>{selectedIds.has(p.itemId) ? "Remover" : "Selecionar"}</button><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a></div>
         </div>
       </article>)}
     </section>
@@ -332,7 +353,7 @@ export default function App() {
       </form>
       {lists.length > 0 && <div className="list-management"><strong>Gerenciar listas</strong>{lists.map(list => <div className="managed-list" key={list}>{editingList === list ? <form className="rename-list-form" onSubmit={renameList}><input aria-label="Novo nome da lista" value={editListName} onChange={e => setEditListName(e.target.value)} autoFocus/><button className="save" type="submit" disabled={!editListName.trim()}>Salvar</button><button type="button" onClick={() => { setEditingList(""); setEditListName(""); }}>Cancelar</button></form> : <><span>{list}</span><button type="button" onClick={() => startEditingList(list)}>Editar</button><button type="button" className="delete-list" onClick={() => deleteList(list)}>Excluir</button></>}</div>)}</div>}
       {selected.length === 0 ? <div className="empty">♡<p>Você ainda não selecionou produtos.</p></div> : (
-        <div className="saved-list">{selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><select aria-label={`Lista de ${p.productName}`} value={assignments[p.itemId] || ""} onChange={e => assignToList(p.itemId, e.target.value)}><option value="">Sem lista</option>{lists.map(list => <option key={list} value={list}>{list}</option>)}</select><button onClick={() => toggle(p)}>Remover</button></div>)}
+        <div className="saved-list">{selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><select aria-label={`Lista de ${p.productName}`} value={assignments[p.itemId] || ""} onChange={e => assignToList(p.itemId, e.target.value)}><option value="">Sem lista</option>{lists.map(list => <option key={list} value={list}>{list}</option>)}</select><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button onClick={() => toggle(p)}>Remover</button></div>)}
           {selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).length === 0 && <p className="hint">Nenhum produto nesta lista.</p>}
         </div>
       )}
