@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POC — Classificador de produto por foto</title>
+  <style>
+    body{font:16px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 18px;color:#202124}
+    h1{font-size:1.55rem} .panel{border:1px solid #ddd;border-radius:12px;padding:18px;margin:16px 0}
+    button{padding:11px 16px;border:0;border-radius:8px;background:#202124;color:white;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait} input{margin:12px 0} img{display:block;max-width:100%;max-height:340px;object-fit:contain;margin-top:12px}
+    #status{white-space:pre-wrap;color:#444} li{margin:8px 0}.muted{color:#666;font-size:.92rem}
+  </style>
+</head>
+<body>
+  <h1>Teste 2 — Classificação visual de produto</h1>
+  <p>Esta página compara a foto com categorias candidatas. A análise acontece no navegador; a imagem não é enviada ao Garimpador nem ao Render.</p>
+  <section class="panel">
+    <label for="photo"><strong>Escolha a mesma foto usada no primeiro teste</strong></label><br>
+    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+    <img id="preview" alt="Prévia da foto" hidden>
+    <p><button id="run" disabled>Carregar modelo e classificar</button></p>
+    <p id="status" role="status">Selecione uma imagem para começar.</p>
+  </section>
+  <section class="panel" id="results" hidden>
+    <h2>Classificações mais prováveis</h2>
+    <ol id="ranking"></ol>
+    <p class="muted">As pontuações são similaridades relativas entre as opções fornecidas, não probabilidades de certeza.</p>
+  </section>
+  <p class="muted">Modelo: Xenova/clip-vit-base-patch32 (zero-shot image classification). O primeiro uso baixa os arquivos do modelo e pode demorar. O navegador pode manter os arquivos em cache.</p>
+  <script type="module">
+    import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    const candidates = [
+      {en:'a portable Bluetooth speaker', pt:'Caixa de som Bluetooth portátil'},
+      {en:'a pair of wireless headphones', pt:'Fone de ouvido sem fio'},
+      {en:'a portable power bank charger', pt:'Carregador portátil / power bank'},
+      {en:'a digital camera', pt:'Câmera digital'},
+      {en:'a mini projector', pt:'Mini projetor'},
+      {en:'a portable radio', pt:'Rádio portátil'},
+      {en:'a small desk fan', pt:'Mini ventilador'},
+      {en:'a portable humidifier', pt:'Umidificador portátil'},
+      {en:'a smartphone charger adapter', pt:'Carregador de celular'},
+      {en:'a computer mouse', pt:'Mouse de computador'},
+      {en:'a smart watch', pt:'Relógio inteligente'},
+      {en:'a wireless microphone', pt:'Microfone sem fio'}
+    ];
+
+    const photo = document.querySelector('#photo');
+    const preview = document.querySelector('#preview');
+    const run = document.querySelector('#run');
+    const status = document.querySelector('#status');
+    let imageUrl = null;
+    let classifier = null;
+
+    photo.addEventListener('change', () => {
+      const file = photo.files?.[0];
+      if (!file) return;
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+        status.textContent = 'Formato não suportado. Use JPG, PNG ou WebP.';
+        run.disabled = true; return;
+      }
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = URL.createObjectURL(file);
+      preview.src = imageUrl;
+      preview.hidden = false;
+      run.disabled = false;
+      status.textContent = 'Imagem carregada. Clique para classificar.';
+      document.querySelector('#results').hidden = true;
+    });
+
+    run.addEventListener('click', async () => {
+      run.disabled = true;
+      const start = performance.now();
+      try {
+        status.textContent = 'Carregando modelo no navegador (primeira vez pode demorar)...';
+        if (!classifier) classifier = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32');
+        status.textContent = 'Modelo carregado. Comparando a imagem com as categorias...';
+        const output = await classifier(imageUrl, candidates.map(x => x.en));
+        const ranked = output.slice(0, 8);
+        const byLabel = new Map(candidates.map(x => [x.en, x.pt]));
+        const list = document.querySelector('#ranking');
+        list.replaceChildren();
+        for (const item of ranked) {
+          const li = document.createElement('li');
+          li.textContent = byLabel.get(item.label) + ' — ' + (item.score * 100).toFixed(1) + '%';
+          list.append(li);
+        }
+        document.querySelector('#results').hidden = false;
+        status.textContent = 'Análise concluída no dispositivo. Tempo total: ' + ((performance.now()-start)/1000).toFixed(1) + ' segundos.';
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'Falha no classificador: ' + (err?.message || String(err));
+      } finally {
+        run.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
