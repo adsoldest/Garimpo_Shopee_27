@@ -37,15 +37,15 @@ app.post("/api/analyze-image", async (req, res) => {
           { inlineData: { mimeType, data: imageBase64 } }
         ] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 512 }
-      }),
-      signal: AbortSignal.timeout(25000)
+      })
     };
 
-    let response = await fetch(geminiUrl, geminiRequest);
+    // Cada tentativa recebe seu próprio limite de 60 segundos.
+    let response = await fetch(geminiUrl, { ...geminiRequest, signal: AbortSignal.timeout(60000) });
     if (response.status === 503) {
       console.warn("[analyze-image] Gemini HTTP 503; aguardando 3 segundos antes de uma única nova tentativa.");
       await new Promise(resolve => setTimeout(resolve, 3000));
-      response = await fetch(geminiUrl, geminiRequest);
+      response = await fetch(geminiUrl, { ...geminiRequest, signal: AbortSignal.timeout(60000) });
     }
 
     if (!response.ok) {
