@@ -1,0 +1,26 @@
+name: Teste de compilação
+
+on:
+  push:
+    branches:
+      - feature/pesquisa-por-foto
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Verificar e compilar
+        run: npm run build
