@@ -175,7 +175,7 @@ export default function App() {
   async function search(nextPage = 1) {
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
-      keyword: keywordOverride ?? keyword, sort, page: String(nextPage), limit: "30",
+      keyword, sort, page: String(nextPage), limit: "30",
       ...(minRate ? { minRate } : {}),
       ...(minCommission ? { minCommission } : {}),
       ...(minSales ? { minSales } : {}),
