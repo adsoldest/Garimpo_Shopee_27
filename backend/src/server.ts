@@ -36,12 +36,29 @@ app.post("/api/analyze-image", async (req, res) => {
       signal: AbortSignal.timeout(25000)
     });
 
-    if (response.status === 429) return res.status(429).json({ error: "O limite gratuito de análise por foto foi atingido ou está temporariamente ocupado. Nenhuma cobrança será feita. Tente novamente mais tarde." });
-    if (response.status === 403 || response.status === 404) return res.status(503).json({ error: "O Gemini Helium não está disponível para esta chave ou neste momento. Verifique o acesso gratuito no Google AI Studio." });
     if (!response.ok) {
       const detail = await response.text();
-      if (detail.includes("RESOURCE_EXHAUSTED") || detail.includes("quota")) return res.status(429).json({ error: "A cota gratuita do Gemini está temporariamente indisponível. Nenhuma cobrança será feita." });
-      return res.status(502).json({ error: "Não foi possível analisar a imagem no Gemini. Tente novamente." });
+      let providerMessage = "";
+      try {
+        const parsedError = JSON.parse(detail);
+        providerMessage = String(parsedError?.error?.message || parsedError?.message || "");
+      } catch {
+        providerMessage = detail;
+      }
+      // Registra somente status e mensagem do provedor; nunca registra chave ou imagem.
+      console.error("[analyze-image] Gemini HTTP", response.status, providerMessage.slice(0, 500));
+
+      const normalized = (detail + " " + providerMessage).toLowerCase();
+      if (response.status === 429 || normalized.includes("resource_exhausted") || normalized.includes("quota")) {
+        return res.status(429).json({ error: "A cota gratuita do Gemini está indisponível ou foi atingida. Nenhuma cobrança será feita. Tente novamente mais tarde." });
+      }
+      if (response.status === 401 || response.status === 403) {
+        return res.status(503).json({ error: "O Gemini recusou a autenticação ou o acesso desta chave. Confira as permissões da chave no Google AI Studio, sem habilitar faturamento." });
+      }
+      if (response.status === 404) {
+        return res.status(503).json({ error: "O modelo Gemini configurado não foi encontrado ou não está disponível para esta chave." });
+      }
+      return res.status(502).json({ error: "O Gemini retornou HTTP " + response.status + ". Consulte os logs do servidor para identificar a causa." });
     }
 
     const payload = await response.json() as any;
