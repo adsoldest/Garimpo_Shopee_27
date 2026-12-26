@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garimpador Shopee — POC pesquisa por foto</title>
+<style>
+:root{font-family:Inter,system-ui,Arial;color:#29251f;background:#f5f1eb}body{max-width:820px;margin:36px auto;padding:0 18px}
+main{background:#fff;border:1px solid #e6ded3;border-radius:18px;padding:24px;box-shadow:0 8px 30px #3322110c}
+h1{font-size:25px;margin:0 0 8px}p{line-height:1.55;color:#625b52}.note{background:#fff8e8;padding:12px 14px;border-radius:10px;font-size:14px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:18px 0}
+button{border:0;border-radius:10px;padding:12px 18px;background:#76513b;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+img{display:block;max-width:100%;max-height:300px;object-fit:contain;border-radius:12px;margin:12px 0}
+#status{font-weight:600;margin:14px 0}#result{background:#f7f4ef;padding:16px;border-radius:12px;min-height:54px;white-space:pre-wrap;line-height:1.6}
+small{color:#746d64}
+</style>
+</head>
+<body><main>
+<h1>Prova de conceito — pesquisa por foto</h1>
+<p>Teste isolado de reconhecimento no navegador. A imagem é processada no seu dispositivo; não é enviada ao Render nem a uma API de IA.</p>
+<div class="note"><b>Importante:</b> este primeiro teste usa um modelo de legenda visual em inglês. Ele serve para medir carregamento, compatibilidade e qualidade inicial da descrição. Ainda não aciona a busca Shopee e não deve ser considerado a versão final em português.</div>
+<div class="controls"><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><button id="run" disabled>Carregar modelo e analisar</button></div>
+<img id="preview" hidden alt="Prévia da imagem">
+<div id="status">Selecione uma foto para começar.</div>
+<div id="result">O resultado aparecerá aqui.</div>
+<p><small>Modelo: Xenova/vit-gpt2-image-captioning · Transformers.js · ONNX · licença Apache 2.0. O primeiro carregamento baixa os arquivos do modelo e pode levar algum tempo. Depois, o navegador pode reutilizar o cache.</small></p>
+</main>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2';
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+const fileInput=document.getElementById('photo'),button=document.getElementById('run');
+const preview=document.getElementById('preview'),status=document.getElementById('status'),result=document.getElementById('result');
+let file=null,captioner=null;
+fileInput.addEventListener('change',()=>{
+ file=fileInput.files?.[0]||null;
+ if(!file){button.disabled=true;return;}
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)){status.textContent='Formato inválido. Use JPG, PNG ou WebP.';button.disabled=true;return;}
+ preview.src=URL.createObjectURL(file);preview.hidden=false;button.disabled=false;status.textContent='Foto selecionada. Pronto para testar.';
+});
+button.addEventListener('click',async()=>{
+ if(!file)return;
+ button.disabled=true;result.textContent='';const started=performance.now();
+ try{
+  status.textContent='Carregando o modelo no navegador. No primeiro uso, o download pode demorar...';
+  if(!captioner)captioner=await pipeline('image-to-text','Xenova/vit-gpt2-image-captioning',{dtype:'q8'});
+  status.textContent='Modelo carregado. Analisando a imagem...';
+  const output=await captioner(preview.src,{max_new_tokens:48});
+  const caption=output?.[0]?.generated_text?.trim();
+  if(!caption)throw new Error('O modelo não retornou uma descrição.');
+  const seconds=((performance.now()-started)/1000).toFixed(1);
+  result.textContent='Descrição gerada (original em inglês):\n'+caption+'\n\nTempo total: '+seconds+' segundos.\n\nPróxima etapa: avaliar se a descrição permite gerar palavras-chave adequadas em português para a Shopee.';
+  status.textContent='Análise concluída no dispositivo.';
+ }catch(error){status.textContent='Não foi possível executar o modelo neste navegador.';result.textContent=String(error?.message||error);}
+ finally{button.disabled=false;}
+});
+</script>
+</body></html>
