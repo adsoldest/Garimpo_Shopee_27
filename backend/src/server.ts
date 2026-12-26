@@ -10,9 +10,13 @@ app.use(express.json({ limit: "5mb" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, app: "garimpador-shopee" }));
 
 app.post("/api/analyze-image", async (req, res) => {
+  console.log("[analyze-image] Requisição recebida");
   try {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return res.status(503).json({ error: "A análise por foto não está configurada no servidor." });
+    if (!apiKey) {
+      console.error("[analyze-image] GEMINI_API_KEY ausente no ambiente");
+      return res.status(503).json({ error: "A análise por foto não está configurada no servidor." });
+    }
 
     const mimeType = String(req.body?.mimeType || "");
     const imageBase64 = String(req.body?.imageBase64 || "");
@@ -71,9 +75,12 @@ app.post("/api/analyze-image", async (req, res) => {
     if (!description || keywords.length === 0) throw new Error("Resposta de análise inválida.");
     res.json({ description, keywords });
   } catch (error) {
-    const message = error instanceof Error && error.name === "TimeoutError"
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const safeDetail = error instanceof Error ? error.message.slice(0, 300) : "Erro não identificado";
+    console.error("[analyze-image] Falha interna:", errorName, safeDetail);
+    const message = errorName === "TimeoutError"
       ? "A análise demorou mais que o esperado. Tente novamente."
-      : "Não foi possível analisar essa imagem. Tente outra foto.";
+      : "Falha interna na análise da imagem. Consulte os logs do servidor.";
     res.status(502).json({ error: message });
   }
 });
