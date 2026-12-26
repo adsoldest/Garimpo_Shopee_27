@@ -65,9 +65,37 @@ app.post("/api/analyze-image", async (req, res) => {
       return res.status(502).json({ error: "O Gemini retornou HTTP " + response.status + ". Consulte os logs do servidor para identificar a causa." });
     }
 
-    const payload = await response.json() as any;
-    const raw = payload.candidates?.[0]?.content?.parts?.map((part: any) => part.text || "").join("").trim() || "";
-    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+    // Lê o corpo como texto primeiro para diagnosticar respostas vazias ou JSON inválido.
+    const responseText = await response.text();
+    if (!responseText.trim()) {
+      console.error("[analyze-image] Gemini retornou corpo vazio com HTTP", response.status);
+      throw new Error("O Gemini retornou uma resposta vazia.");
+    }
+
+    let payload: any;
+    try {
+      payload = JSON.parse(responseText);
+    } catch {
+      console.error("[analyze-image] Resposta HTTP 200 do Gemini não contém JSON válido:", responseText.slice(0, 300));
+      throw new Error("O Gemini retornou uma resposta em formato inesperado.");
+    }
+
+    const candidate = payload.candidates?.[0];
+    const raw = candidate?.content?.parts?.map((part: any) => part.text || "").join("").trim() || "";
+    if (!raw) {
+      const finishReason = String(candidate?.finishReason || payload.promptFeedback?.blockReason || "sem conteúdo");
+      console.error("[analyze-image] Gemini sem texto na resposta. Motivo:", finishReason);
+      throw new Error("O Gemini não forneceu texto para análise (" + finishReason + ").");
+    }
+
+    let parsed: any;
+    try {
+      const cleanRaw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+      parsed = JSON.parse(cleanRaw);
+    } catch {
+      console.error("[analyze-image] Texto gerado pelo Gemini não é JSON válido:", raw.slice(0, 300));
+      throw new Error("O Gemini respondeu, mas o conteúdo não estava em JSON válido.");
+    }
     const description = String(parsed.description || "").slice(0, 240);
     const keywords = Array.isArray(parsed.keywords)
       ? parsed.keywords.map((item: unknown) => String(item).trim()).filter(Boolean).slice(0, 5)
