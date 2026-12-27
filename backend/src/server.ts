@@ -3,6 +3,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { searchShopeeProducts } from "./shopee.js";
+import { getConversionReport } from "./conversions.js";
 
 const app = express();
 app.use(express.json({ limit: "5mb" }));
@@ -144,13 +145,64 @@ app.get("/api/shops", async (req, res) => {
   }
 });
 
+app.get("/api/conversions", async (req, res) => {
+  try {
+    const start = Number(req.query.start);
+    const end = Number(req.query.end);
+    const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
+    const scrollId = String(req.query.scrollId || "");
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start <= 0 || end <= start) return res.status(400).json({ error: "Informe um intervalo válido de datas de compra." });
+    const totals = new Map<string, any>();
+    const seenCursors = new Set<string>();
+    const deadline = Date.now() + 25000;
+    let cursor = "";
+    let report: any = null;
+    let pagesRead = 0;
+    let complete = false;
+    do {
+      const remaining = deadline - Date.now();
+      if (remaining <= 1000) break;
+      report = await getConversionReport({ purchaseTimeStart: start, purchaseTimeEnd: end, limit, scrollId: cursor || undefined, timeoutMs: Math.min(8000, remaining) });
+      pagesRead += 1;
+      for (const conversion of report.nodes || []) for (const order of conversion.orders || []) for (const item of order.items || []) {
+        const id = String(item.itemId || "");
+        if (!id) continue;
+        const current = totals.get(id) || { itemId: id, productName: String(item.itemName || ""), imageUrl: String(item.imageUrl || ""), shopId: String(item.shopId || ""), shopName: String(item.shopName || ""), units: 0, orderCount: 0, lastPurchaseTime: 0, channels: [], statuses: [], categories: [], completedUnits: 0 };
+        const qty = Math.max(0, Number(item.qty) || 0);
+        current.units += qty;
+        current.orderCount += 1;
+        current.lastPurchaseTime = Math.max(current.lastPurchaseTime, Number(conversion.purchaseTime) || 0);
+        const channel = String(item.channelType || "Não informado");
+        if (!current.channels.includes(channel)) current.channels.push(channel);
+        const statusLabel = String(item.displayItemStatus || order.orderStatus || "Não informado");
+        if (!current.statuses.includes(statusLabel)) current.statuses.push(statusLabel);
+        const category = [item.globalCategoryLv1Name, item.globalCategoryLv2Name, item.globalCategoryLv3Name].filter(Boolean).join(" › ");
+        if (category && !current.categories.includes(category)) current.categories.push(category);
+        if (String(order.orderStatus || "").toUpperCase() === "COMPLETED" && String(item.fraudStatus || "").toUpperCase() === "VERIFIED") current.completedUnits += qty;
+        totals.set(id, current);
+      }
+      const hasNext = Boolean(report.pageInfo?.hasNextPage);
+      const nextCursor = String(report.pageInfo?.scrollId || "");
+      if (!hasNext) { complete = true; break; }
+      if (!nextCursor || seenCursors.has(nextCursor) || pagesRead >= 10) break;
+      seenCursors.add(nextCursor);
+      cursor = nextCursor;
+    } while (Date.now() < deadline);
+    const products = Array.from(totals.values()).sort((a, b) => b.units - a.units);
+    res.json({ products, pagesRead, complete, note: "Dados limitados às conversões atribuídas à sua conta de afiliado e ao intervalo consultado." });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erro inesperado.";
+    console.error("[/api/conversions] request failed", error instanceof Error ? error.stack || error.message : String(error));
+    res.status(502).json({ error: message });
+  }
+});
 app.get("/api/products", async (req, res) => {
   try {
     const categoryId = req.query.categoryId ? Number(req.query.categoryId) : undefined;
     const page = req.query.page ? Number(req.query.page) : 1;
     const limit = req.query.limit ? Number(req.query.limit) : 20;
     const sort = ["relevance", "sales", "commission", "commission_rate"].includes(String(req.query.sort))
-      ? String(req.query.sort) as "relevance" | "sales" | "commission" : "relevance";
+      ? String(req.query.sort) as "relevance" | "sales" | "commission" | "commission_rate" : "relevance";
     const minRate = req.query.minRate !== undefined ? Number(req.query.minRate) / 100 : undefined;
     const minCommission = req.query.minCommission !== undefined ? Number(req.query.minCommission) : undefined;
     const minSales = req.query.minSales !== undefined ? Number(req.query.minSales) : undefined;
@@ -168,6 +220,7 @@ app.get("/api/products", async (req, res) => {
       (minCommission === undefined || p.commission >= minCommission) &&
       (minSales === undefined || p.sales >= minSales)
     );
+    if (sort === "commission") products.sort((a, b) => b.commission - a.commission);
     if (sort === "commission_rate") products.sort((a, b) => b.commissionRate - a.commissionRate);
     res.json({ ...result, products, totalReturned: result.products.length });
   } catch (error) {
