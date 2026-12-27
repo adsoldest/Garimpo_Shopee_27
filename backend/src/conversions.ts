@@ -3,8 +3,8 @@ import crypto from "node:crypto";
 const endpoint = process.env.SHOPEE_API_URL || "https://open-api.affiliate.shopee.com.br/graphql";
 
 const conversionQuery = `query ConversionReport(
-  $purchaseTimeStart: Int,
-  $purchaseTimeEnd: Int,
+  $purchaseTimeStart: Int64,
+  $purchaseTimeEnd: Int64,
   $limit: Int,
   $scrollId: String
 ) {
@@ -12,7 +12,7 @@ const conversionQuery = `query ConversionReport(
     purchaseTimeStart: $purchaseTimeStart,
     purchaseTimeEnd: $purchaseTimeEnd,
     limit: $limit,
-    scrollIdimportant: $scrollId
+    scrollId: $scrollId
   ) {
     nodes {
       purchaseTime
