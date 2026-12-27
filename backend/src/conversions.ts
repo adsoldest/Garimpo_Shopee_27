@@ -11,6 +11,13 @@ const conversionQuery = `query ConversionReport(
   conversionReport(
     purchaseTimeStart: $purchaseTimeStart,
     purchaseTimeEnd: $purchaseTimeEnd,
+    conversionStatus: ALL,
+    categoryType: ALL,
+    orderStatus: ALL,
+    buyerType: ALL,
+    productType: ALL,
+    fraudStatus: ALL,
+    device: ALL,
     limit: $limit,
     scrollId: $scrollId
   ) {
@@ -40,7 +47,7 @@ const conversionQuery = `query ConversionReport(
         }
       }
     }
-    pageInfo { limit hasNextPage scrollId }
+    pageInfo { page limit hasNextPage scrollId }
   }
 }`;
 
