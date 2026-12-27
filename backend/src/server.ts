@@ -168,6 +168,7 @@ app.get("/api/products", async (req, res) => {
       (minCommission === undefined || p.commission >= minCommission) &&
       (minSales === undefined || p.sales >= minSales)
     );
+    if (sort === "commission") products.sort((a, b) => b.commission - a.commission);
     if (sort === "commission_rate") products.sort((a, b) => b.commissionRate - a.commissionRate);
     res.json({ ...result, products, totalReturned: result.products.length });
   } catch (error) {
