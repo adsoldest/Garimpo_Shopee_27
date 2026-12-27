@@ -150,7 +150,7 @@ app.get("/api/products", async (req, res) => {
     const page = req.query.page ? Number(req.query.page) : 1;
     const limit = req.query.limit ? Number(req.query.limit) : 20;
     const sort = ["relevance", "sales", "commission", "commission_rate"].includes(String(req.query.sort))
-      ? String(req.query.sort) as "relevance" | "sales" | "commission" : "relevance";
+      ? String(req.query.sort) as "relevance" | "sales" | "commission" | "commission_rate" : "relevance";
     const minRate = req.query.minRate !== undefined ? Number(req.query.minRate) / 100 : undefined;
     const minCommission = req.query.minCommission !== undefined ? Number(req.query.minCommission) : undefined;
     const minSales = req.query.minSales !== undefined ? Number(req.query.minSales) : undefined;
