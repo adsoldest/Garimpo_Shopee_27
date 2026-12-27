@@ -57,6 +57,7 @@ export async function getConversionReport(input: {
   purchaseTimeEnd: number;
   limit?: number;
   scrollId?: string;
+  timeoutMs?: number;
 }) {
   const variables = {
     purchaseTimeStart: input.purchaseTimeStart,
@@ -70,7 +71,7 @@ export async function getConversionReport(input: {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: authorization(body, timestamp) },
     body,
-    signal: AbortSignal.timeout(30000)
+    signal: AbortSignal.timeout(Math.max(1000, Math.min(30000, input.timeoutMs || 30000)))
   });
   if (!response.ok) throw new Error(`Shopee API respondeu HTTP ${response.status}.`);
   const payload = await response.json() as any;
