@@ -65,3 +65,7 @@
 :root[data-theme="dark"] .shop-results-heading,:root[data-theme="dark"] .shop-details small,:root[data-theme="dark"] .shop-details p{color:#b7aaa0}
 :root[data-theme="dark"] .shop-more{background:#302923;color:#ff9c75;border-color:#a94b2c}
 @media(max-width:560px){.shop-search-form{grid-template-columns:1fr}.shop-search-form .primary{width:100%}.shop-card{align-items:flex-start;flex-wrap:wrap}.shop-details{flex:1 1 calc(100% - 60px)}.shop-card>a{margin-left:56px}}
+
+
+/* Links Shopee e ação de copiar */
+.shop-actions,.link-actions{display:flex;align-items:center;gap:8px;white-space:nowrap}.shop-actions a,.link-actions a{color:#d94b1b;text-decoration:none;font-size:12px;font-weight:700}.copy-link{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid #ead9cf;border-radius:8px;background:#fff;color:#b94722;font-size:15px;cursor:pointer}.copy-link:hover{border-color:#f4511e;background:#fff4ed}.saved-row .link-actions{flex-shrink:0}.shop-card .shop-actions{margin-left:auto}.saved-row .copy-link{flex-shrink:0}:root[data-theme="dark"] .copy-link{background:#39332e;color:#ffb08f;border-color:#665044}:root[data-theme="dark"] .copy-link:hover{background:#493026}@media(max-width:560px){.shop-card .shop-actions{margin-left:56px}.saved-row .link-actions{width:100%}}
