@@ -156,9 +156,8 @@ app.get("/api/conversions", async (req, res) => {
     const totals = new Map<string, any>();
     for (const conversion of report.nodes || []) for (const order of conversion.orders || []) for (const item of order.items || []) {
       const id = String(item.itemId || ""); if (!id) continue;
-      const current = totals.get(id) || { itemId: id, productName: String(item.itemName || ""), imageUrl: String(item.imageUrl || ""), shopId: String(item.shopId || ""), shopName: String(item.shopName || ""), units: 0, orderCount: 0, grossSales: 0, lastPurchaseTime: 0, channels: [], statuses: [], categories: [], completedUnits: 0 };
+      const current = totals.get(id) || { itemId: id, productName: String(item.itemName || ""), imageUrl: String(item.imageUrl || ""), shopId: String(item.shopId || ""), shopName: String(item.shopName || ""), units: 0, orderCount: 0, lastPurchaseTime: 0, channels: [], statuses: [], categories: [], completedUnits: 0 };
       const qty = Math.max(0, Number(item.qty) || 0); current.units += qty; current.orderCount += 1;
-      current.grossSales += (Number(item.actualAmount) || Number(item.itemPrice) || 0) * qty;
       current.lastPurchaseTime = Math.max(current.lastPurchaseTime, Number(conversion.purchaseTime) || 0);
       const channel = String(item.channelType || "Não informado"); if (!current.channels.includes(channel)) current.channels.push(channel);
       const statusLabel = String(item.displayItemStatus || order.orderStatus || "Não informado"); if (!current.statuses.includes(statusLabel)) current.statuses.push(statusLabel);
@@ -176,7 +175,7 @@ app.get("/api/products", async (req, res) => {
     const page = req.query.page ? Number(req.query.page) : 1;
     const limit = req.query.limit ? Number(req.query.limit) : 20;
     const sort = ["relevance", "sales", "commission", "commission_rate"].includes(String(req.query.sort))
-      ? String(req.query.sort) as "relevance" | "sales" | "commission" : "relevance";
+      ? String(req.query.sort) as "relevance" | "sales" | "commission" | "commission_rate" : "relevance";
     const minRate = req.query.minRate !== undefined ? Number(req.query.minRate) / 100 : undefined;
     const minCommission = req.query.minCommission !== undefined ? Number(req.query.minCommission) : undefined;
     const minSales = req.query.minSales !== undefined ? Number(req.query.minSales) : undefined;
@@ -194,6 +193,7 @@ app.get("/api/products", async (req, res) => {
       (minCommission === undefined || p.commission >= minCommission) &&
       (minSales === undefined || p.sales >= minSales)
     );
+    if (sort === "commission") products.sort((a, b) => b.commission - a.commission);
     if (sort === "commission_rate") products.sort((a, b) => b.commissionRate - a.commissionRate);
     res.json({ ...result, products, totalReturned: result.products.length });
   } catch (error) {
