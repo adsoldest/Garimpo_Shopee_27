@@ -32,7 +32,19 @@ export default function App() {
   const [shopPage, setShopPage] = useState(1);
   const [shopHasNextPage, setShopHasNextPage] = useState(false);
   const [subId, setSubId] = useState(() => localStorage.getItem("garimpador:subId") || "");
+  const [copiedLink, setCopiedLink] = useState("");
   useEffect(() => { localStorage.setItem("garimpador:subId", subId.trim()); }, [subId]);
+  async function copyLink(link: string, key: string) {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedLink(key);
+      window.setTimeout(() => setCopiedLink(current => current === key ? "" : current), 1800);
+    } catch {
+      setError("Não foi possível copiar automaticamente. Abra o link e copie o endereço.");
+    }
+  }
+  function shopLink(shop: Shop) { return `https://shopee.com.br/shop/${encodeURIComponent(shop.shopId)}`; }
   function affiliateLink(product: Product) {
     const link = product.offerLink || product.productLink;
     if (!subId.trim() || !link) return link;
@@ -255,7 +267,7 @@ export default function App() {
       <p className="hint">As lojas são identificadas a partir dos produtos encontrados. Esta busca não representa todo o cadastro de lojas da Shopee; a quantidade indica produtos retornados nesta consulta.</p>
       {shopsError && <div className="notice">{shopsError}</div>}
       {shops.length > 0 && <div className="shop-results"><div className="shop-results-heading"><strong>{shops.length} loja(s) identificada(s)</strong><span>Página consultada: {shopPage}</span></div>
-        {shops.map(shop => <article className="shop-card" key={shop.shopId}><div className="shop-avatar">▣</div><div className="shop-details"><h3>{shop.shopName}</h3><small>ID: {shop.shopId} · {shop.productCount} produto(s) encontrados</small>{shop.examples.length > 0 && <p>Exemplos: {shop.examples.join(" · ")}</p>}</div></article>)}
+        {shops.map(shop => <article className="shop-card" key={shop.shopId}><div className="shop-avatar">▣</div><div className="shop-details"><h3>{shop.shopName}</h3><small>ID: {shop.shopId} · {shop.productCount} produto(s) encontrados</small>{shop.examples.length > 0 && <p>Exemplos: {shop.examples.join(" · ")}</p>}</div><div className="shop-actions"><a href={shopLink(shop)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button type="button" className="copy-link" onClick={() => copyLink(shopLink(shop), `shop-${shop.shopId}`)} aria-label="Copiar link da loja" title="Copiar link da loja">{copiedLink === `shop-${shop.shopId}` ? "✓" : "🔗"}</button></div></article>)}
         {shopHasNextPage && <button className="secondary shop-more" onClick={() => searchShops(shopPage + 1)} disabled={shopsLoading}>{shopsLoading ? "Carregando..." : "Carregar mais lojas"}</button>}
       </div>}
     </section>
@@ -306,7 +318,7 @@ export default function App() {
         <div className="product-info"><small>{p.shopName || "Oferta Shopee"}</small><h3>{p.productName}</h3>
           <div className="price">{p.priceMin === p.priceMax ? money(p.priceMin) : `${money(p.priceMin)} – ${money(p.priceMax)}`}</div>
           <div className="metrics"><div><small>Comissão</small><b>{money(p.commission)}</b><span>{percent(p.commissionRate)}</span></div><div><small>Vendas</small><b>{p.sales.toLocaleString("pt-BR")}</b></div></div>
-          <div className="card-actions"><button className="save" onClick={() => toggle(p)}>{selectedIds.has(p.itemId) ? "Remover" : "Selecionar"}</button><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a></div>
+          <div className="card-actions"><button className="save" onClick={() => toggle(p)}>{selectedIds.has(p.itemId) ? "Remover" : "Selecionar"}</button><div className="link-actions"><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button type="button" className="copy-link" onClick={() => copyLink(affiliateLink(p), `product-${p.itemId}`)} aria-label="Copiar link do produto" title="Copiar link do produto">{copiedLink === `product-${p.itemId}` ? "✓" : "🔗"}</button></div></div>
         </div>
       </article>)}
     </section>
@@ -320,7 +332,7 @@ export default function App() {
       </form>
       {lists.length > 0 && <div className="list-management"><strong>Gerenciar listas</strong>{lists.map(list => <div className="managed-list" key={list}>{editingList === list ? <form className="rename-list-form" onSubmit={renameList}><input aria-label="Novo nome da lista" value={editListName} onChange={e => setEditListName(e.target.value)} autoFocus/><button className="save" type="submit" disabled={!editListName.trim()}>Salvar</button><button type="button" onClick={() => { setEditingList(""); setEditListName(""); }}>Cancelar</button></form> : <><span>{list}</span><button type="button" onClick={() => startEditingList(list)}>Editar</button><button type="button" className="delete-list" onClick={() => deleteList(list)}>Excluir</button></>}</div>)}</div>}
       {selected.length === 0 ? <div className="empty">♡<p>Você ainda não selecionou produtos.</p></div> : (
-        <div className="saved-list">{selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><select aria-label={`Lista de ${p.productName}`} value={assignments[p.itemId] || ""} onChange={e => assignToList(p.itemId, e.target.value)}><option value="">Sem lista</option>{lists.map(list => <option key={list} value={list}>{list}</option>)}</select><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button onClick={() => toggle(p)}>Remover</button></div>)}
+        <div className="saved-list">{selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).map(p => <div className="saved-row" key={p.itemId}><span>{p.productName}</span><b>{money(p.commission)}</b><select aria-label={`Lista de ${p.productName}`} value={assignments[p.itemId] || ""} onChange={e => assignToList(p.itemId, e.target.value)}><option value="">Sem lista</option>{lists.map(list => <option key={list} value={list}>{list}</option>)}</select><div className="link-actions"><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button type="button" className="copy-link" onClick={() => copyLink(affiliateLink(p), `saved-${p.itemId}`)} aria-label="Copiar link do produto" title="Copiar link do produto">{copiedLink === `saved-${p.itemId}` ? "✓" : "🔗"}</button></div><button onClick={() => toggle(p)}>Remover</button></div>)}
           {selected.filter(p => activeList === "Todas" || (assignments[p.itemId] || "Sem lista") === activeList).length === 0 && <p className="hint">Nenhum produto nesta lista.</p>}
         </div>
       )}
