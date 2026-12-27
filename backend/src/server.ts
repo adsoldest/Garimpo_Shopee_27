@@ -125,14 +125,13 @@ app.get("/api/shops", async (req, res) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     if (keyword.length < 2) return res.status(400).json({ error: "Digite ao menos 2 caracteres para pesquisar lojas." });
     const result = await searchShopeeProducts({ keyword, page, limit: 50, sort: "relevance" });
-    const grouped = new Map<string, { shopId: string; shopName: string; productCount: number; examples: string[]; url: string }>();
+    const grouped = new Map<string, { shopId: string; shopName: string; productCount: number; examples: string[] }>();
     for (const product of result.products) {
       const shopId = String(product.shopId || "").trim();
       const shopName = String(product.shopName || "").trim();
       if (!shopId || !shopName) continue;
       const current = grouped.get(shopId) || {
-        shopId, shopName, productCount: 0, examples: [],
-        url: `https://shopee.com.br/shop/${encodeURIComponent(shopId)}`
+        shopId, shopName, productCount: 0, examples: []
       };
       current.productCount += 1;
       if (current.examples.length < 3 && !current.examples.includes(product.productName)) current.examples.push(product.productName);
