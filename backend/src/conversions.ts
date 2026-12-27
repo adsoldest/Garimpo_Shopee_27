@@ -1,0 +1,81 @@
+import crypto from "node:crypto";
+
+const endpoint = process.env.SHOPEE_API_URL || "https://open-api.affiliate.shopee.com.br/graphql";
+
+const conversionQuery = `query ConversionReport(
+  $purchaseTimeStart: Int,
+  $purchaseTimeEnd: Int,
+  $limit: Int,
+  $scrollId: String
+) {
+  conversionReport(
+    purchaseTimeStart: $purchaseTimeStart,
+    purchaseTimeEnd: $purchaseTimeEnd,
+    limit: $limit,
+    scrollIdimportant: $scrollId
+  ) {
+    nodes {
+      purchaseTime
+      clickTime
+      conversionId
+      orders {
+        orderId
+        orderStatus
+        items {
+          shopId
+          shopName
+          completeTime
+          itemId
+          itemName
+          itemPrice
+          actualAmount
+          qty
+          imageUrl
+          displayItemStatus
+          fraudStatus
+          channelType
+          globalCategoryLv1Name
+          globalCategoryLv2Name
+          globalCategoryLv3Name
+        }
+      }
+    }
+    pageInfo { limit hasNextPage scrollId }
+  }
+}`;
+
+function authorization(body: string, timestamp: number) {
+  const appId = process.env.SHOPEE_APP_ID;
+  const secret = process.env.SHOPEE_SECRET;
+  if (!appId || !secret) throw new Error("Credenciais da Shopee não configuradas no servidor.");
+  const signature = crypto.createHash("sha256").update(appId + timestamp + body + secret, "utf8").digest("hex");
+  return `SHA256 Credential=${appId}, Timestamp=${timestamp}, Signature=${signature}`;
+}
+
+export async function getConversionReport(input: {
+  purchaseTimeStart: number;
+  purchaseTimeEnd: number;
+  limit?: number;
+  scrollId?: string;
+}) {
+  const variables = {
+    purchaseTimeStart: input.purchaseTimeStart,
+    purchaseTimeEnd: input.purchaseTimeEnd,
+    limit: Math.min(500, Math.max(1, input.limit || 100)),
+    ...(input.scrollId ? { scrollId: input.scrollId } : {})
+  };
+  const body = JSON.stringify({ query: conversionQuery, variables });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: authorization(body, timestamp) },
+    body,
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) throw new Error(`Shopee API respondeu HTTP ${response.status}.`);
+  const payload = await response.json() as any;
+  if (payload.errors?.length) throw new Error(payload.errors.map((e: any) => e.message).join("; "));
+  const report = payload.data?.conversionReport;
+  if (!report) throw new Error("A Shopee não retornou conversionReport. Verifique o schema e as permissões no Open API Explorer.");
+  return report;
+}
