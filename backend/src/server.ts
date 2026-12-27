@@ -149,7 +149,7 @@ app.get("/api/products", async (req, res) => {
     const categoryId = req.query.categoryId ? Number(req.query.categoryId) : undefined;
     const page = req.query.page ? Number(req.query.page) : 1;
     const limit = req.query.limit ? Number(req.query.limit) : 20;
-    const sort = ["relevance", "sales", "commission"].includes(String(req.query.sort))
+    const sort = ["relevance", "sales", "commission", "commission_rate"].includes(String(req.query.sort))
       ? String(req.query.sort) as "relevance" | "sales" | "commission" : "relevance";
     const minRate = req.query.minRate !== undefined ? Number(req.query.minRate) / 100 : undefined;
     const minCommission = req.query.minCommission !== undefined ? Number(req.query.minCommission) : undefined;
@@ -168,6 +168,7 @@ app.get("/api/products", async (req, res) => {
       (minCommission === undefined || p.commission >= minCommission) &&
       (minSales === undefined || p.sales >= minSales)
     );
+    if (sort === "commission_rate") products.sort((a, b) => b.commissionRate - a.commissionRate);
     res.json({ ...result, products, totalReturned: result.products.length });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro inesperado.";
