@@ -29,6 +29,13 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("garimpador:theme", theme);
   }, [theme]);
+  type SalesProduct = { itemId: string; productName: string; imageUrl: string; shopName: string; units: number; completedUnits: number; grossSales: number; orderCount: number; lastPurchaseTime: number; channels: string[]; statuses: string[] };
+  const [salesPeriod, setSalesPeriod] = useState("week");
+  const [salesRanking, setSalesRanking] = useState("top");
+  const [salesProducts, setSalesProducts] = useState<SalesProduct[]>([]);
+  const [salesLoading, setSalesLoading] = useState(false);
+  const [salesError, setSalesError] = useState("");
+  const [salesNote, setSalesNote] = useState("");
   const [keyword, setKeyword] = useState("");
   const [shopKeyword, setShopKeyword] = useState("");
   const [shops, setShops] = useState<Shop[]>([]);
@@ -221,6 +228,25 @@ export default function App() {
     } catch (e) { if (nextPage === 1) setShops([]); setShopsError(e instanceof Error ? e.message : "Falha na pesquisa de lojas."); }
     finally { setShopsLoading(false); }
   }
+  async function searchSales() {
+    setSalesLoading(true); setSalesError(""); setSalesNote("");
+    const now = new Date(); const end = Math.floor(now.getTime() / 1000);
+    const startDate = new Date(now);
+    if (salesPeriod === "day") startDate.setHours(0, 0, 0, 0);
+    else if (salesPeriod === "week") { startDate.setDate(startDate.getDate() - 6); startDate.setHours(0, 0, 0, 0); }
+    else { startDate.setDate(1); startDate.setHours(0, 0, 0, 0); }
+    try {
+      const params = new URLSearchParams({ start: String(Math.floor(startDate.getTime() / 1000)), end: String(end), limit: "500" });
+      const response = await fetch("/api/conversions?" + params.toString()); const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível consultar as conversões.");
+      const rows: SalesProduct[] = data.products || [];
+      rows.sort((a, b) => salesRanking === "top" ? b.units - a.units : a.units - b.units);
+      setSalesProducts(rows); setSalesNote(data.note || "");
+      if (!rows.length) setSalesError("Nenhuma conversão encontrada nesse período.");
+      else if (data.pageInfo?.hasNextPage) setSalesError("A API retornou apenas a primeira página. Há mais conversões disponíveis; a paginação será adicionada na próxima etapa.");
+    } catch (e) { setSalesProducts([]); setSalesError(e instanceof Error ? e.message : "Falha ao consultar vendas."); }
+    finally { setSalesLoading(false); }
+  }
   async function search(nextPage = 1) {
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
@@ -275,6 +301,18 @@ export default function App() {
         {shops.map(shop => <article className="shop-card" key={shop.shopId}><div className="shop-avatar" aria-hidden="true">{shopInitials(shop.shopName)}</div><div className="shop-details"><h3>{shop.shopName}</h3><small>ID: {shop.shopId} · {shop.productCount} produto(s) encontrados</small>{shop.examples.length > 0 && <p>Exemplos: {shop.examples.join(" · ")}</p>}</div><div className="shop-actions"><a href={shopLink(shop)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button type="button" className="copy-link" onClick={() => copyLink(shopLink(shop), `shop-${shop.shopId}`)} aria-label="Copiar link da loja" title="Copiar link da loja">{copiedLink === `shop-${shop.shopId}` ? "✓" : "🔗"}</button></div></article>)}
         {shopHasNextPage && <button className="secondary shop-more" onClick={() => searchShops(shopPage + 1)} disabled={shopsLoading}>{shopsLoading ? "Carregando..." : "Carregar mais lojas"}</button>}
       </div>}
+    </section>
+    <section className="panel sales-panel">
+      <div className="section-heading"><div><h2>Produtos vendidos</h2><p>Analise as conversões atribuídas aos seus links de afiliado, com base na data da compra.</p></div></div>
+      <div className="sales-controls">
+        <label>Período<select value={salesPeriod} onChange={e => setSalesPeriod(e.target.value)}><option value="day">Hoje</option><option value="week">Últimos 7 dias</option><option value="month">Mês atual</option></select></label>
+        <label>Ranking<select value={salesRanking} onChange={e => setSalesRanking(e.target.value)}><option value="top">Mais vendidos</option><option value="bottom">Menos vendidos</option></select></label>
+        <button className="primary" onClick={searchSales} disabled={salesLoading}>{salesLoading ? "Consultando..." : "Consultar vendas"}</button>
+      </div>
+      <p className="hint">Os resultados representam apenas conversões atribuídas à sua conta de afiliado. O ranking considera unidades (qty) dos registros retornados.</p>
+      {salesError && <div className="notice">{salesError}</div>}
+      {salesProducts.length > 0 && <div className="sales-results">{salesProducts.map(product => <article className="sales-product" key={product.itemId}><div className="sales-image">{product.imageUrl && <img src={product.imageUrl} alt={product.productName} loading="lazy"/>}</div><div className="sales-product-info"><strong>{product.productName}</strong><small>{product.shopName} · ID {product.itemId}</small><div className="sales-metrics"><span><b>{product.units}</b> unidades</span><span><b>{product.completedUnits}</b> concluídas*</span><span><b>{money(product.grossSales)}</b> valor bruto</span></div><small>Última compra: {product.lastPurchaseTime ? new Date(product.lastPurchaseTime * 1000).toLocaleString("pt-BR") : "—"} · {product.orderCount} item(ns) em pedidos</small><small>Canais: {product.channels.join(", ") || "Não informado"} · Status: {product.statuses.join(", ") || "Não informado"}</small></div></article>)}</div>}
+      {salesProducts.length > 0 && <p className="hint">* Concluídas = pedidos COMPLETED com fraude VERIFIED. O total de unidades inclui todos os status retornados.</p>}
     </section>
     <section className="panel filters">
       <div className="section-heading"><div><h2>Pesquisar produtos</h2><p>Combine palavra-chave e filtros para refinar os resultados.</p></div></div>
