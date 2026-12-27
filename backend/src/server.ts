@@ -190,7 +190,11 @@ app.get("/api/conversions", async (req, res) => {
     } while (Date.now() < deadline);
     const products = Array.from(totals.values()).sort((a, b) => b.units - a.units);
     res.json({ products, pagesRead, complete, note: "Dados limitados às conversões atribuídas à sua conta de afiliado e ao intervalo consultado." });
-  } catch (error) { const message = error instanceof Error ? error.message : "Erro inesperado."; res.status(502).json({ error: message }); }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erro inesperado.";
+    console.error("[/api/conversions] request failed", error instanceof Error ? error.stack || error.message : String(error));
+    res.status(502).json({ error: message });
+  }
 });
 app.get("/api/products", async (req, res) => {
   try {
