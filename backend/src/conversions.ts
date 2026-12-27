@@ -70,7 +70,7 @@ export async function getConversionReport(input: {
     purchaseTimeStart: input.purchaseTimeStart,
     purchaseTimeEnd: input.purchaseTimeEnd,
     limit: Math.min(500, Math.max(1, input.limit || 100)),
-    ...(input.scrollId ? { scrollId: input.scrollId } : {})
+    scrollId: input.scrollId ?? ""
   };
   const body = JSON.stringify({ query: conversionQuery, variables });
   const timestamp = Math.floor(Date.now() / 1000);
