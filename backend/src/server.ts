@@ -152,21 +152,44 @@ app.get("/api/conversions", async (req, res) => {
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
     const scrollId = String(req.query.scrollId || "");
     if (!Number.isInteger(start) || !Number.isInteger(end) || start <= 0 || end <= start) return res.status(400).json({ error: "Informe um intervalo válido de datas de compra." });
-    const report = await getConversionReport({ purchaseTimeStart: start, purchaseTimeEnd: end, limit, scrollId });
     const totals = new Map<string, any>();
-    for (const conversion of report.nodes || []) for (const order of conversion.orders || []) for (const item of order.items || []) {
-      const id = String(item.itemId || ""); if (!id) continue;
-      const current = totals.get(id) || { itemId: id, productName: String(item.itemName || ""), imageUrl: String(item.imageUrl || ""), shopId: String(item.shopId || ""), shopName: String(item.shopName || ""), units: 0, orderCount: 0, lastPurchaseTime: 0, channels: [], statuses: [], categories: [], completedUnits: 0 };
-      const qty = Math.max(0, Number(item.qty) || 0); current.units += qty; current.orderCount += 1;
-      current.lastPurchaseTime = Math.max(current.lastPurchaseTime, Number(conversion.purchaseTime) || 0);
-      const channel = String(item.channelType || "Não informado"); if (!current.channels.includes(channel)) current.channels.push(channel);
-      const statusLabel = String(item.displayItemStatus || order.orderStatus || "Não informado"); if (!current.statuses.includes(statusLabel)) current.statuses.push(statusLabel);
-      const category = [item.globalCategoryLv1Name, item.globalCategoryLv2Name, item.globalCategoryLv3Name].filter(Boolean).join(" › "); if (category && !current.categories.includes(category)) current.categories.push(category);
-      if (String(order.orderStatus || "").toUpperCase() === "COMPLETED" && String(item.fraudStatus || "").toUpperCase() === "VERIFIED") current.completedUnits += qty;
-      totals.set(id, current);
-    }
+    const seenCursors = new Set<string>();
+    const deadline = Date.now() + 25000;
+    let cursor = "";
+    let report: any = null;
+    let pagesRead = 0;
+    let complete = false;
+    do {
+      const remaining = deadline - Date.now();
+      if (remaining <= 1000) break;
+      report = await getConversionReport({ purchaseTimeStart: start, purchaseTimeEnd: end, limit, scrollId: cursor || undefined, timeoutMs: Math.min(8000, remaining) });
+      pagesRead += 1;
+      for (const conversion of report.nodes || []) for (const order of conversion.orders || []) for (const item of order.items || []) {
+        const id = String(item.itemId || "");
+        if (!id) continue;
+        const current = totals.get(id) || { itemId: id, productName: String(item.itemName || ""), imageUrl: String(item.imageUrl || ""), shopId: String(item.shopId || ""), shopName: String(item.shopName || ""), units: 0, orderCount: 0, lastPurchaseTime: 0, channels: [], statuses: [], categories: [], completedUnits: 0 };
+        const qty = Math.max(0, Number(item.qty) || 0);
+        current.units += qty;
+        current.orderCount += 1;
+        current.lastPurchaseTime = Math.max(current.lastPurchaseTime, Number(conversion.purchaseTime) || 0);
+        const channel = String(item.channelType || "Não informado");
+        if (!current.channels.includes(channel)) current.channels.push(channel);
+        const statusLabel = String(item.displayItemStatus || order.orderStatus || "Não informado");
+        if (!current.statuses.includes(statusLabel)) current.statuses.push(statusLabel);
+        const category = [item.globalCategoryLv1Name, item.globalCategoryLv2Name, item.globalCategoryLv3Name].filter(Boolean).join(" › ");
+        if (category && !current.categories.includes(category)) current.categories.push(category);
+        if (String(order.orderStatus || "").toUpperCase() === "COMPLETED" && String(item.fraudStatus || "").toUpperCase() === "VERIFIED") current.completedUnits += qty;
+        totals.set(id, current);
+      }
+      const hasNext = Boolean(report.pageInfo?.hasNextPage);
+      const nextCursor = String(report.pageInfo?.scrollId || "");
+      if (!hasNext) { complete = true; break; }
+      if (!nextCursor || seenCursors.has(nextCursor) || pagesRead >= 10) break;
+      seenCursors.add(nextCursor);
+      cursor = nextCursor;
+    } while (Date.now() < deadline);
     const products = Array.from(totals.values()).sort((a, b) => b.units - a.units);
-    res.json({ products, conversionsReturned: (report.nodes || []).length, pageInfo: report.pageInfo || { hasNextPage: false, scrollId: "" }, note: "Dados limitados às conversões atribuídas à sua conta de afiliado e ao intervalo consultado." });
+    res.json({ products, pagesRead, complete, note: "Dados limitados às conversões atribuídas à sua conta de afiliado e ao intervalo consultado." });
   } catch (error) { const message = error instanceof Error ? error.message : "Erro inesperado."; res.status(502).json({ error: message }); }
 });
 app.get("/api/products", async (req, res) => {
