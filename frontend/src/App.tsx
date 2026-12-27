@@ -3,6 +3,8 @@ import logo from "./public/Logo.png";
 
 type CategoryOption = { id: number; name: string; depth: number; path: string };
 
+type Shop = { shopId: string; shopName: string; productCount: number; examples: string[]; url: string };
+
 type Product = {
   itemId: string; productName: string; imageUrl: string;
   priceMin: number; priceMax: number; commissionRate: number;
@@ -23,6 +25,12 @@ export default function App() {
     localStorage.setItem("garimpador:theme", theme);
   }, [theme]);
   const [keyword, setKeyword] = useState("");
+  const [shopKeyword, setShopKeyword] = useState("");
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [shopsLoading, setShopsLoading] = useState(false);
+  const [shopsError, setShopsError] = useState("");
+  const [shopPage, setShopPage] = useState(1);
+  const [shopHasNextPage, setShopHasNextPage] = useState(false);
   const [subId, setSubId] = useState(() => localStorage.getItem("garimpador:subId") || "");
   useEffect(() => { localStorage.setItem("garimpador:subId", subId.trim()); }, [subId]);
   function affiliateLink(product: Product) {
@@ -172,6 +180,30 @@ export default function App() {
   }
 
 
+  async function searchShops(nextPage = 1) {
+    const term = shopKeyword.trim();
+    if (term.length < 2) { setShopsError("Digite ao menos 2 caracteres para pesquisar lojas."); return; }
+    setShopsLoading(true); setShopsError("");
+    try {
+      const params = new URLSearchParams({ keyword: term, page: String(nextPage) });
+      const response = await fetch("/api/shops?" + params.toString());
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível pesquisar lojas.");
+      const incoming: Shop[] = data.shops || [];
+      setShops(current => {
+        const base = nextPage === 1 ? [] : current;
+        const merged = new Map(base.map(shop => [shop.shopId, shop]));
+        for (const shop of incoming) {
+          const existing = merged.get(shop.shopId);
+          merged.set(shop.shopId, existing ? { ...existing, productCount: existing.productCount + shop.productCount, examples: [...new Set([...existing.examples, ...shop.examples])].slice(0, 3) } : shop);
+        }
+        return Array.from(merged.values()).sort((a, b) => b.productCount - a.productCount);
+      });
+      setShopPage(nextPage); setShopHasNextPage(Boolean(data.pageInfo?.hasNextPage));
+      if (!incoming.length && nextPage === 1) setShopsError("Nenhuma loja identificada nos produtos retornados para esse termo. Tente outra palavra.");
+    } catch (e) { if (nextPage === 1) setShops([]); setShopsError(e instanceof Error ? e.message : "Falha na pesquisa de lojas."); }
+    finally { setShopsLoading(false); }
+  }
   async function search(nextPage = 1) {
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
@@ -214,6 +246,19 @@ export default function App() {
       <p className="hint">Este identificador será aplicado aos links de todos os produtos, inclusive em Minha garimpagem. Deixe em branco para usar os links originais.</p>
     </section>
 
+    <section className="panel shop-search-panel">
+      <div className="section-heading"><div><h2>Pesquisar lojas</h2><p>Encontre lojas relacionadas a uma palavra-chave, agrupando os produtos retornados pela Shopee.</p></div></div>
+      <form className="shop-search-form" onSubmit={e => { e.preventDefault(); searchShops(1); }}>
+        <label className="search-label">Nome da loja, marca ou segmento<input value={shopKeyword} onChange={e => setShopKeyword(e.target.value)} placeholder="Ex.: beleza, pet, decoração, Xiaomi..." /></label>
+        <button className="primary" disabled={shopsLoading || shopKeyword.trim().length < 2}>{shopsLoading ? "Pesquisando..." : "⌕  Pesquisar lojas"}</button>
+      </form>
+      <p className="hint">As lojas são identificadas a partir dos produtos encontrados. Esta busca não representa todo o cadastro de lojas da Shopee; a quantidade indica produtos retornados nesta consulta.</p>
+      {shopsError && <div className="notice">{shopsError}</div>}
+      {shops.length > 0 && <div className="shop-results"><div className="shop-results-heading"><strong>{shops.length} loja(s) identificada(s)</strong><span>Página consultada: {shopPage}</span></div>
+        {shops.map(shop => <article className="shop-card" key={shop.shopId}><div className="shop-avatar">▣</div><div className="shop-details"><h3>{shop.shopName}</h3><small>ID: {shop.shopId} · {shop.productCount} produto(s) encontrados</small>{shop.examples.length > 0 && <p>Exemplos: {shop.examples.join(" · ")}</p>}</div><a href={shop.url} target="_blank" rel="noreferrer">Visitar loja ↗</a></article>)}
+        {shopHasNextPage && <button className="secondary shop-more" onClick={() => searchShops(shopPage + 1)} disabled={shopsLoading}>{shopsLoading ? "Carregando..." : "Carregar mais lojas"}</button>}
+      </div>}
+    </section>
     <section className="panel filters">
       <div className="section-heading"><div><h2>Pesquisar produtos</h2><p>Combine palavra-chave e filtros para refinar os resultados.</p></div></div>
       <form onSubmit={e => { e.preventDefault(); search(1); }}>
