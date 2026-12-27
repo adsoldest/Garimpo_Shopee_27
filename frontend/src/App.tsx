@@ -309,7 +309,7 @@ export default function App() {
           <label>Vendas mínimas<input type="number" min="0" step="1" value={minSales} onChange={e => setMinSales(e.target.value)} placeholder="Ex.: 100"/></label>
         </div>
         <div className="form-footer"><label className="sort-label">Ordenar por
-          <select value={sort} onChange={e => setSort(e.target.value)}><option value="relevance">Relevância (Shopee)</option><option value="sales">Mais vendidos</option><option value="commission">Maior comissão</option></select>
+          <select value={sort} onChange={e => setSort(e.target.value)}><option value="relevance">Relevância (Shopee)</option><option value="sales">Mais vendidos</option><option value="commission">Maior Comissão em R$</option><option value="commission_rate">Maior comissão em %</option></select>
         </label><button className="primary" disabled={loading}>{loading ? "Pesquisando..." : "⌕  Buscar produtos"}</button></div>
       </form>
       <p className="hint">A comissão e as vendas são estimativas/indicadores retornados pela Shopee e podem mudar.</p>
