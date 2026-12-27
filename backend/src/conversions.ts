@@ -2,54 +2,57 @@ import crypto from "node:crypto";
 
 const endpoint = process.env.SHOPEE_API_URL || "https://open-api.affiliate.shopee.com.br/graphql";
 
-const conversionQuery = `query ConversionReport(
-  $purchaseTimeStart: Int64,
-  $purchaseTimeEnd: Int64,
-  $limit: Int,
-  $scrollId: String
-) {
-  conversionReport(
-    purchaseTimeStart: $purchaseTimeStart,
-    purchaseTimeEnd: $purchaseTimeEnd,
-    conversionStatus: ALL,
-    categoryType: ALL,
-    orderStatus: ALL,
-    buyerType: ALL,
-    productType: ALL,
-    fraudStatus: ALL,
-    device: ALL,
-    limit: $limit,
-    scrollId: $scrollId
-  ) {
-    nodes {
-      purchaseTime
-      clickTime
-      conversionId
-      orders {
-        orderId
-        orderStatus
-        items {
-          shopId
-          shopName
-          completeTime
-          itemId
-          itemName
-          itemPrice
-          actualAmount
-          qty
-          imageUrl
-          displayItemStatus
-          fraudStatus
-          channelType
-          globalCategoryLv1Name
-          globalCategoryLv2Name
-          globalCategoryLv3Name
+function buildConversionQuery(input: { purchaseTimeStart: number; purchaseTimeEnd: number; limit: number; scrollId: string }) {
+  const start = Math.trunc(input.purchaseTimeStart);
+  const end = Math.trunc(input.purchaseTimeEnd);
+  const limit = Math.trunc(input.limit);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || !Number.isSafeInteger(limit)) {
+    throw new Error("Parâmetros inválidos para conversionReport.");
+  }
+  return `{
+    conversionReport(
+      purchaseTimeStart: ${start},
+      purchaseTimeEnd: ${end},
+      conversionStatus: ALL,
+      categoryType: ALL,
+      orderStatus: ALL,
+      buyerType: ALL,
+      productType: ALL,
+      fraudStatus: ALL,
+      device: ALL,
+      limit: ${limit},
+      scrollId: ${JSON.stringify(input.scrollId)}
+    ) {
+      nodes {
+        purchaseTime
+        clickTime
+        conversionId
+        orders {
+          orderId
+          orderStatus
+          items {
+            shopId
+            shopName
+            completeTime
+            itemId
+            itemName
+            itemPrice
+            actualAmount
+            qty
+            imageUrl
+            displayItemStatus
+            fraudStatus
+            channelType
+            globalCategoryLv1Name
+            globalCategoryLv2Name
+            globalCategoryLv3Name
+          }
         }
       }
+      pageInfo { page limit hasNextPage scrollId }
     }
-    pageInfo { page limit hasNextPage scrollId }
-  }
-}`;
+  }`;
+}
 
 function authorization(body: string, timestamp: number) {
   const appId = process.env.SHOPEE_APP_ID;
@@ -66,13 +69,14 @@ export async function getConversionReport(input: {
   scrollId?: string;
   timeoutMs?: number;
 }) {
-  const variables = {
+  const params = {
     purchaseTimeStart: input.purchaseTimeStart,
     purchaseTimeEnd: input.purchaseTimeEnd,
     limit: Math.min(500, Math.max(1, input.limit || 100)),
     scrollId: input.scrollId ?? ""
   };
-  const body = JSON.stringify({ query: conversionQuery, variables });
+  const query = buildConversionQuery(params);
+  const body = JSON.stringify({ query });
   const timestamp = Math.floor(Date.now() / 1000);
   const response = await fetch(endpoint, {
     method: "POST",
@@ -85,7 +89,7 @@ export async function getConversionReport(input: {
     console.error("[conversionReport] HTTP error", JSON.stringify({
       status: response.status,
       detail: detail.slice(0, 2000),
-      variables: { purchaseTimeStart: variables.purchaseTimeStart, purchaseTimeEnd: variables.purchaseTimeEnd, limit: variables.limit, hasScrollId: Boolean(input.scrollId) }
+      params: { purchaseTimeStart: params.purchaseTimeStart, purchaseTimeEnd: params.purchaseTimeEnd, limit: params.limit, hasScrollId: Boolean(input.scrollId) }
     }));
     throw new Error(`Shopee API respondeu HTTP ${response.status}: ${detail.slice(0, 500) || "sem detalhes"}`);
   }
@@ -98,7 +102,7 @@ export async function getConversionReport(input: {
     }));
     console.error("[conversionReport] GraphQL errors", JSON.stringify({
       errors: details,
-      variables: { purchaseTimeStart: variables.purchaseTimeStart, purchaseTimeEnd: variables.purchaseTimeEnd, limit: variables.limit, hasScrollId: Boolean(input.scrollId) }
+      params: { purchaseTimeStart: params.purchaseTimeStart, purchaseTimeEnd: params.purchaseTimeEnd, limit: params.limit, hasScrollId: Boolean(input.scrollId) }
     }));
     throw new Error(details.map((e: any) => [
       e.message,
