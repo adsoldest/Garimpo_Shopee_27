@@ -92,7 +92,7 @@ export async function searchShopeeProducts(input: SearchInput) {
   const secret = process.env.SHOPEE_SECRET;
   if (!appId || !secret) throw new Error("Configure SHOPEE_APP_ID e SHOPEE_SECRET no ambiente do servidor.");
 
-  const sortType = input.sort === "sales" ? 2 : input.sort === "commission" ? 5 : (input.keyword ? 1 : undefined);
+  const sortType = input.sort === "sales" ? 2 : (input.keyword ? 1 : undefined);
   const variables = {
     ...(input.keyword ? { keyword: input.keyword } : {}),
     ...(input.categoryId ? { productCatId: input.categoryId } : {}),
