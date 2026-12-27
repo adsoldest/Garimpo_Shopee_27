@@ -73,9 +73,32 @@ export async function getConversionReport(input: {
     body,
     signal: AbortSignal.timeout(Math.max(1000, Math.min(30000, input.timeoutMs || 30000)))
   });
-  if (!response.ok) throw new Error(`Shopee API respondeu HTTP ${response.status}.`);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("[conversionReport] HTTP error", JSON.stringify({
+      status: response.status,
+      detail: detail.slice(0, 2000),
+      variables: { purchaseTimeStart: variables.purchaseTimeStart, purchaseTimeEnd: variables.purchaseTimeEnd, limit: variables.limit, hasScrollId: Boolean(input.scrollId) }
+    }));
+    throw new Error(`Shopee API respondeu HTTP ${response.status}: ${detail.slice(0, 500) || "sem detalhes"}`);
+  }
   const payload = await response.json() as any;
-  if (payload.errors?.length) throw new Error(payload.errors.map((e: any) => e.message).join("; "));
+  if (payload.errors?.length) {
+    const details = payload.errors.map((e: any) => ({
+      message: String(e.message || "Erro GraphQL"),
+      path: e.path,
+      extensions: e.extensions
+    }));
+    console.error("[conversionReport] GraphQL errors", JSON.stringify({
+      errors: details,
+      variables: { purchaseTimeStart: variables.purchaseTimeStart, purchaseTimeEnd: variables.purchaseTimeEnd, limit: variables.limit, hasScrollId: Boolean(input.scrollId) }
+    }));
+    throw new Error(details.map((e: any) => [
+      e.message,
+      e.path ? `path=${JSON.stringify(e.path)}` : "",
+      e.extensions ? `details=${JSON.stringify(e.extensions)}` : ""
+    ].filter(Boolean).join(" | ")).join("; "));
+  }
   const report = payload.data?.conversionReport;
   if (!report) throw new Error("A Shopee não retornou conversionReport. Verifique o schema e as permissões no Open API Explorer.");
   return report;
