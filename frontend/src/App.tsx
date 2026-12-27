@@ -13,6 +13,12 @@ type Product = {
 };
 
 const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const shopInitials = (name: string) => {
+  const words = name.trim().split(/\\s+/).filter(Boolean);
+  if (!words.length) return "LO";
+  return (words.length > 1 ? words.slice(0, 2).map(word => word[0]).join("") : words[0].slice(0, 2)).toLocaleUpperCase("pt-BR");
+};
+
 const percent = (n: number) => {
   const value = n <= 1 ? n * 100 : n;
   return `${Number(value.toFixed(2)).toLocaleString("pt-BR")}%`;
@@ -255,7 +261,7 @@ export default function App() {
       <p className="hint">As lojas são identificadas a partir dos produtos encontrados. Esta busca não representa todo o cadastro de lojas da Shopee; a quantidade indica produtos retornados nesta consulta.</p>
       {shopsError && <div className="notice">{shopsError}</div>}
       {shops.length > 0 && <div className="shop-results"><div className="shop-results-heading"><strong>{shops.length} loja(s) identificada(s)</strong><span>Página consultada: {shopPage}</span></div>
-        {shops.map(shop => <article className="shop-card" key={shop.shopId}><div className="shop-avatar">▣</div><div className="shop-details"><h3>{shop.shopName}</h3><small>ID: {shop.shopId} · {shop.productCount} produto(s) encontrados</small>{shop.examples.length > 0 && <p>Exemplos: {shop.examples.join(" · ")}</p>}</div></article>)}
+        {shops.map(shop => <article className="shop-card" key={shop.shopId}><div className="shop-avatar" aria-hidden="true">{shopInitials(shop.shopName)}</div><div className="shop-details"><h3>{shop.shopName}</h3><small>ID: {shop.shopId} · {shop.productCount} produto(s) encontrados</small>{shop.examples.length > 0 && <p>Exemplos: {shop.examples.join(" · ")}</p>}</div></article>)}
         {shopHasNextPage && <button className="secondary shop-more" onClick={() => searchShops(shopPage + 1)} disabled={shopsLoading}>{shopsLoading ? "Carregando..." : "Carregar mais lojas"}</button>}
       </div>}
     </section>
