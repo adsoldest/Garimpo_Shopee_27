@@ -243,7 +243,7 @@ export default function App() {
       rows.sort((a, b) => salesRanking === "top" ? b.units - a.units : a.units - b.units);
       setSalesProducts(rows); setSalesNote(data.note || "");
       if (!rows.length) setSalesError("Nenhuma conversão encontrada nesse período.");
-      else if (data.pageInfo?.hasNextPage) setSalesError("A API retornou apenas a primeira página. Há mais conversões disponíveis; a paginação será adicionada na próxima etapa.");
+      else if (data.complete === false) setSalesError("A consulta atingiu o limite seguro de páginas/tempo. Este ranking é parcial e não deve ser tratado como classificação completa; tente novamente mais tarde.");
     } catch (e) { setSalesProducts([]); setSalesError(e instanceof Error ? e.message : "Falha ao consultar vendas."); }
     finally { setSalesLoading(false); }
   }
