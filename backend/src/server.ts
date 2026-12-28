@@ -196,6 +196,38 @@ app.get("/api/conversions", async (req, res) => {
     res.status(502).json({ error: message });
   }
 });
+app.get("/api/best-sellers", async (req, res) => {
+  try {
+    const pageLimit = Math.min(10, Math.max(1, Number(req.query.pages) || 5));
+    const limit = 20;
+    const minSales = Math.max(0, Number(req.query.minSales) || 0);
+    const minPrice = Math.max(0, Number(req.query.minPrice) || 0);
+    const maxPrice = Math.max(0, Number(req.query.maxPrice) || 0);
+    const minRate = Math.max(0, Number(req.query.minRate) || 0) / 100;
+    const byId = new Map<string, any>();
+    let pagesRead = 0;
+    let hasNextPage = false;
+    for (let page = 1; page <= pageLimit; page++) {
+      const result = await searchShopeeProducts({ page, limit, sort: "catalog" });
+      pagesRead++;
+      for (const p of result.products) {
+        if (!p.itemId) continue;
+        const old = byId.get(p.itemId);
+        if (!old || p.sales > old.sales) byId.set(p.itemId, p);
+      }
+      hasNextPage = Boolean(result.pageInfo?.hasNextPage);
+      if (!hasNextPage) break;
+    }
+    const products = Array.from(byId.values()).filter(p =>
+      p.sales >= minSales && p.priceMin >= minPrice && (!maxPrice || p.priceMin <= maxPrice) && p.commissionRate >= minRate
+    ).sort((a,b) => b.sales - a.sales);
+    res.json({ products, pagesRead, hasNextPage, note: "Vendas informadas pela Shopee no catálogo de ofertas; o período de apuração não é especificado pela API." });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erro inesperado.";
+    res.status(502).json({ error: message });
+  }
+});
+
 app.get("/api/products", async (req, res) => {
   try {
     const categoryId = req.query.categoryId ? Number(req.query.categoryId) : undefined;
