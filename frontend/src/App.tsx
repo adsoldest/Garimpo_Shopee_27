@@ -200,8 +200,7 @@ export default function App() {
       (p.commissionRate <= 1 ? p.commissionRate * 100 : p.commissionRate).toFixed(2).replace(".", ","),
       p.sales, p.offerLink || p.productLink
     ]);
-    const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(safeCell).join(";")).join("\r
-");
+    const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(safeCell).join(";")).join("\\r\\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
