@@ -36,6 +36,15 @@ export default function App() {
   const [salesLoading, setSalesLoading] = useState(false);
   const [salesError, setSalesError] = useState("");
   const [salesNote, setSalesNote] = useState("");
+  type BestSeller = Product;
+  const [bestProducts, setBestProducts] = useState<BestSeller[]>([]);
+  const [bestLoading, setBestLoading] = useState(false);
+  const [bestError, setBestError] = useState("");
+  const [bestMinSales, setBestMinSales] = useState("100");
+  const [bestMinRate, setBestMinRate] = useState("");
+  const [bestMinPrice, setBestMinPrice] = useState("");
+  const [bestMaxPrice, setBestMaxPrice] = useState("");
+  const [bestPages, setBestPages] = useState("5");
   const [keyword, setKeyword] = useState("");
   const [shopKeyword, setShopKeyword] = useState("");
   const [shops, setShops] = useState<Shop[]>([]);
@@ -247,7 +256,20 @@ export default function App() {
     } catch (e) { setSalesProducts([]); setSalesError(e instanceof Error ? e.message : "Falha ao consultar vendas."); }
     finally { setSalesLoading(false); }
   }
-  async function search(nextPage = 1) {
+  async function searchBestSellers() {
+    setBestLoading(true); setBestError(""); setBestProducts([]);
+    try {
+      const params = new URLSearchParams({ pages: bestPages, minSales: bestMinSales || "0", minRate: bestMinRate || "0", minPrice: bestMinPrice || "0", maxPrice: bestMaxPrice || "0" });
+      const response = await fetch(`/api/best-sellers?${params}`); const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível consultar os mais vendidos.");
+      setBestProducts(data.products || []);
+      if (!data.products?.length) setBestError("Nenhum produto encontrado com esses filtros. Tente ampliar a busca.");
+      if (data.hasNextPage) setBestError(current => current ? current : "Amostra parcial: aumente o número de páginas para ampliar a consulta.");
+    } catch (e) { setBestError(e instanceof Error ? e.message : "Falha na consulta."); }
+    finally { setBestLoading(false); }
+  }
+
+  async function search(
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
       keyword, sort, page: String(nextPage), limit: "30",
@@ -314,6 +336,21 @@ export default function App() {
       {salesProducts.length > 0 && <div className="sales-results">{salesProducts.map(product => <article className="sales-product" key={product.itemId}><div className="sales-image">{product.imageUrl && <img src={product.imageUrl} alt={product.productName} loading="lazy"/>}</div><div className="sales-product-info"><strong>{product.productName}</strong><small>{product.shopName} · ID {product.itemId}</small><div className="sales-metrics"><span><b>{product.units}</b> unidades</span><span><b>{product.completedUnits}</b> concluídas*</span></div><small>Última compra: {product.lastPurchaseTime ? new Date(product.lastPurchaseTime * 1000).toLocaleString("pt-BR") : "—"} · {product.orderCount} item(ns) em pedidos</small><small>Canais: {product.channels.join(", ") || "Não informado"} · Status: {product.statuses.join(", ") || "Não informado"}</small></div></article>)}</div>}
       {salesProducts.length > 0 && <p className="hint">* Concluídas = pedidos COMPLETED com fraude VERIFIED. O total de unidades inclui todos os status retornados.</p>}
     </section>
+    <section className="panel best-sellers-panel">
+      <div className="section-heading"><div><h2>Mais Vendidos na Shopee</h2><p>Ranking separado da pesquisa tradicional, usando o indicador de vendas informado pela Shopee.</p></div></div>
+      <div className="filter-grid best-seller-filters">
+        <label>Vendas mínimas<input type="number" min="0" value={bestMinSales} onChange={e => setBestMinSales(e.target.value)} placeholder="Ex.: 100"/></label>
+        <label>Comissão mínima (%)<input type="number" min="0" step="0.1" value={bestMinRate} onChange={e => setBestMinRate(e.target.value)} placeholder="Ex.: 5"/></label>
+        <label>Preço mínimo (R$)<input type="number" min="0" step="0.01" value={bestMinPrice} onChange={e => setBestMinPrice(e.target.value)} placeholder="Ex.: 20"/></label>
+        <label>Preço máximo (R$)<input type="number" min="0" step="0.01" value={bestMaxPrice} onChange={e => setBestMaxPrice(e.target.value)} placeholder="Sem limite"/></label>
+        <label>Páginas a consultar<select value={bestPages} onChange={e => setBestPages(e.target.value)}><option value="3">3 páginas</option><option value="5">5 páginas</option><option value="10">10 páginas</option></select></label>
+      </div>
+      <button className="primary" onClick={searchBestSellers} disabled={bestLoading}>{bestLoading ? "Consultando catálogo..." : "Consultar mais vendidos"}</button>
+      <p className="hint">A Shopee não informa o período de apuração desse indicador. O ranking ordena localmente os produtos recebidos; não representa necessariamente vendas de hoje, da semana ou do mês. A API pode repetir itens ou limitar páginas.</p>
+      {bestError && <div className="notice">{bestError}</div>}
+      {bestProducts.length > 0 && <><div className="shop-results-heading"><strong>{bestProducts.length} produtos únicos encontrados</strong></div><div className="product-grid">{bestProducts.map(p => <article className="product-card" key={p.itemId}><div className="product-image">{p.imageUrl ? <img src={p.imageUrl} alt={p.productName} loading="lazy"/> : <span>Sem imagem</span>}<button className={selectedIds.has(p.itemId) ? "heart active" : "heart"} onClick={() => toggle(p)} aria-label="Selecionar produto">{selectedIds.has(p.itemId) ? "♥" : "♡"}</button></div><div className="product-info"><small>{p.shopName || "Oferta Shopee"}</small><h3>{p.productName}</h3><div className="price">{p.priceMin === p.priceMax ? money(p.priceMin) : `${money(p.priceMin)} – ${money(p.priceMax)}`}</div><div className="metrics"><div><small>Vendas informadas</small><b>{p.sales.toLocaleString("pt-BR")}</b></div><div><small>Comissão</small><b>{money(p.commission)}</b><span>{percent(p.commissionRate)}</span></div></div><div className="card-actions"><button className="save" onClick={() => toggle(p)}>{selectedIds.has(p.itemId) ? "Remover" : "Selecionar"}</button><div className="link-actions"><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button type="button" className="copy-link" onClick={() => copyLink(affiliateLink(p), `best-${p.itemId}`)} aria-label="Copiar link do produto">🔗</button></div></div></div></article>)}</div></>}
+    </section>
+
     <section className="panel filters">
       <div className="section-heading"><div><h2>Pesquisar produtos</h2><p>Combine palavra-chave e filtros para refinar os resultados.</p></div></div>
       <form onSubmit={e => { e.preventDefault(); search(1); }}>
