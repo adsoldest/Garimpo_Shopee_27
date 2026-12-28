@@ -269,7 +269,7 @@ export default function App() {
     finally { setBestLoading(false); }
   }
 
-  async function search(
+  async function search(nextPage: number) {
     setLoading(true); setError(""); setPage(nextPage);
     const params = new URLSearchParams({
       keyword, sort, page: String(nextPage), limit: "30",
