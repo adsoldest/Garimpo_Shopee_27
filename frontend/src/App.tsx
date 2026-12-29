@@ -42,7 +42,11 @@ export default function App() {
   const [bestError, setBestError] = useState("");
   const [bestMinSales, setBestMinSales] = useState("100");
   const [bestMinRate, setBestMinRate] = useState("");
+  const [bestMinCommission, setBestMinCommission] = useState("");
   const [bestMinPrice, setBestMinPrice] = useState("");
+  const [bestCategoryId, setBestCategoryId] = useState("");
+  const [bestCategorySearch, setBestCategorySearch] = useState("");
+  const [bestKeyword, setBestKeyword] = useState("");
   const [bestMaxPrice, setBestMaxPrice] = useState("");
   const [bestPages, setBestPages] = useState("5");
   const [keyword, setKeyword] = useState("");
@@ -259,7 +263,7 @@ export default function App() {
   async function searchBestSellers() {
     setBestLoading(true); setBestError(""); setBestProducts([]);
     try {
-      const params = new URLSearchParams({ pages: bestPages, minSales: bestMinSales || "0", minRate: bestMinRate || "0", minPrice: bestMinPrice || "0", maxPrice: bestMaxPrice || "0" });
+      const params = new URLSearchParams({ pages: bestPages, minSales: bestMinSales || "0", minRate: bestMinRate || "0", minCommission: bestMinCommission || "0", minPrice: bestMinPrice || "0", maxPrice: bestMaxPrice || "0", ...(bestCategoryId ? { categoryId: bestCategoryId } : {}), ...(bestKeyword.trim() ? { keyword: bestKeyword.trim() } : {}) });
       const response = await fetch(`/api/best-sellers?${params}`); const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível consultar os mais vendidos.");
       setBestProducts(data.products || []);
@@ -341,9 +345,13 @@ export default function App() {
       <div className="filter-grid best-seller-filters">
         <label>Vendas mínimas<input type="number" min="0" value={bestMinSales} onChange={e => setBestMinSales(e.target.value)} placeholder="Ex.: 100"/></label>
         <label>Comissão mínima (%)<input type="number" min="0" step="0.1" value={bestMinRate} onChange={e => setBestMinRate(e.target.value)} placeholder="Ex.: 5"/></label>
+        <label>Comissão mínima (R$)<input type="number" min="0" step="0.01" value={bestMinCommission} onChange={e => setBestMinCommission(e.target.value)} placeholder="Ex.: 5,00"/></label>
         <label>Preço mínimo (R$)<input type="number" min="0" step="0.01" value={bestMinPrice} onChange={e => setBestMinPrice(e.target.value)} placeholder="Ex.: 20"/></label>
         <label>Preço máximo (R$)<input type="number" min="0" step="0.01" value={bestMaxPrice} onChange={e => setBestMaxPrice(e.target.value)} placeholder="Sem limite"/></label>
+        <label>Categoria<input list="best-category-options" value={bestCategorySearch} onChange={e => { const value = e.target.value; setBestCategorySearch(value); const match = categories.find(category => category.path.toLocaleLowerCase("pt-BR") === value.trim().toLocaleLowerCase("pt-BR")); setBestCategoryId(match ? String(match.id) : ""); }} disabled={categoriesLoading} placeholder={categoriesLoading ? "Carregando categorias..." : "Digite para buscar..."}/><datalist id="best-category-options">{categories.map(category => <option key={category.id} value={category.path}/>)}</datalist>{bestCategoryId && <button type="button" className="text-button" onClick={() => {setBestCategoryId("");setBestCategorySearch("");}}>Limpar categoria</button>}</label>
+        <label>Palavra-chave<input value={bestKeyword} onChange={e => setBestKeyword(e.target.value)} placeholder="Ex.: organizador, skincare, pet..."/></label>
         <label>Páginas a consultar<select value={bestPages} onChange={e => setBestPages(e.target.value)}><option value="3">3 páginas</option><option value="5">5 páginas</option><option value="10">10 páginas</option></select></label>
+        <label className="checkbox-filter"><span>Período de venda</span><span><input type="checkbox" checked={false} disabled aria-label="Ano atual indisponível"/> Ano atual</span><small>A API de ofertas não informa o período de apuração das vendas; filtro temporariamente indisponível.</small></label>
       </div>
       <button className="primary" onClick={searchBestSellers} disabled={bestLoading}>{bestLoading ? "Consultando catálogo..." : "Consultar mais vendidos"}</button>
       <p className="hint">A Shopee não informa o período de apuração desse indicador. O ranking ordena localmente os produtos recebidos; não representa necessariamente vendas de hoje, da semana ou do mês. A API pode repetir itens ou limitar páginas.</p>
@@ -384,7 +392,7 @@ export default function App() {
           <label>Vendas mínimas<input type="number" min="0" step="1" value={minSales} onChange={e => setMinSales(e.target.value)} placeholder="Ex.: 100"/></label>
         </div>
         <div className="form-footer"><label className="sort-label">Ordenar por
-          <select value={sort} onChange={e => setSort(e.target.value)}><option value="relevance">Relevância (Shopee)</option><option value="sales">Mais vendidos</option><option value="commission">Maior Comissão em R$</option><option value="commission_rate">Maior comissão em %</option></select>
+          <select value={sort} onChange={e => setSort(e.target.value)}><option value="relevance">Relevância (Shopee)</option><option value="sales">Mais vendidos</option><option value="rating">Mais Avaliados (nota em estrelas)</option><option value="commission">Maior Comissão em R$</option><option value="commission_rate">Maior comissão em %</option></select>
         </label><button className="primary" disabled={loading}>{loading ? "Pesquisando..." : "⌕  Buscar produtos"}</button></div>
       </form>
       <p className="hint">A comissão e as vendas são estimativas/indicadores retornados pela Shopee e podem mudar.</p>
