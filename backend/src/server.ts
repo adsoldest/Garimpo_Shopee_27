@@ -204,11 +204,14 @@ app.get("/api/best-sellers", async (req, res) => {
     const minPrice = Math.max(0, Number(req.query.minPrice) || 0);
     const maxPrice = Math.max(0, Number(req.query.maxPrice) || 0);
     const minRate = Math.max(0, Number(req.query.minRate) || 0) / 100;
+    const minCommission = Math.max(0, Number(req.query.minCommission) || 0);
+    const categoryId = req.query.categoryId ? Number(req.query.categoryId) : undefined;
+    const keyword = String(req.query.keyword || "").trim();
     const byId = new Map<string, any>();
     let pagesRead = 0;
     let hasNextPage = false;
     for (let page = 1; page <= pageLimit; page++) {
-      const result = await searchShopeeProducts({ page, limit, sort: "catalog" });
+      const result = await searchShopeeProducts({ page, limit, sort: "catalog", ...(categoryId ? { categoryId } : {}), ...(keyword ? { keyword } : {}) });
       pagesRead++;
       for (const p of result.products) {
         if (!p.itemId) continue;
@@ -219,7 +222,7 @@ app.get("/api/best-sellers", async (req, res) => {
       if (!hasNextPage) break;
     }
     const products = Array.from(byId.values()).filter(p =>
-      p.sales >= minSales && p.priceMin >= minPrice && (!maxPrice || p.priceMin <= maxPrice) && p.commissionRate >= minRate
+      p.sales >= minSales && p.priceMin >= minPrice && (!maxPrice || p.priceMin <= maxPrice) && p.commissionRate >= minRate && p.commission >= minCommission
     ).sort((a,b) => b.sales - a.sales);
     res.json({ products, pagesRead, hasNextPage, note: "Vendas informadas pela Shopee no catálogo de ofertas; o período de apuração não é especificado pela API." });
   } catch (error) {
@@ -233,8 +236,8 @@ app.get("/api/products", async (req, res) => {
     const categoryId = req.query.categoryId ? Number(req.query.categoryId) : undefined;
     const page = req.query.page ? Number(req.query.page) : 1;
     const limit = req.query.limit ? Number(req.query.limit) : 20;
-    const sort = ["relevance", "sales", "commission", "commission_rate"].includes(String(req.query.sort))
-      ? String(req.query.sort) as "relevance" | "sales" | "commission" | "commission_rate" : "relevance";
+    const sort = ["relevance", "sales", "rating", "commission", "commission_rate"].includes(String(req.query.sort))
+      ? String(req.query.sort) as "relevance" | "sales" | "rating" | "commission" | "commission_rate" : "relevance";
     const minRate = req.query.minRate !== undefined ? Number(req.query.minRate) / 100 : undefined;
     const minCommission = req.query.minCommission !== undefined ? Number(req.query.minCommission) : undefined;
     const minSales = req.query.minSales !== undefined ? Number(req.query.minSales) : undefined;
@@ -252,6 +255,7 @@ app.get("/api/products", async (req, res) => {
       (minCommission === undefined || p.commission >= minCommission) &&
       (minSales === undefined || p.sales >= minSales)
     );
+    if (sort === "rating") products.sort((a, b) => b.ratingStar - a.ratingStar);
     if (sort === "commission") products.sort((a, b) => b.commission - a.commission);
     if (sort === "commission_rate") products.sort((a, b) => b.commissionRate - a.commissionRate);
     res.json({ ...result, products, totalReturned: result.products.length });
