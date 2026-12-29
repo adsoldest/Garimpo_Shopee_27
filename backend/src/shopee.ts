@@ -115,7 +115,26 @@ export async function searchShopeeProducts(input: SearchInput) {
   if (!response.ok) throw new Error(`Shopee API respondeu HTTP ${response.status}.`);
   const json = await response.json() as any;
   if (json.errors?.length) {
-    const message = json.errors.map((e: any) => e.message).join("; ");
+    const errors = json.errors.map((error: any) => ({
+      message: String(error?.message || "Erro GraphQL sem mensagem"),
+      code: error?.extensions?.code ?? null,
+      detail: error?.extensions?.message ?? null,
+      path: error?.path ?? null,
+      requestId: error?.extensions?.requestId ?? error?.extensions?.request_id ?? null
+    }));
+    const requestId = response.headers.get("x-request-id")
+      || response.headers.get("x-shopee-request-id")
+      || errors.find((error: any) => error.requestId)?.requestId
+      || null;
+    console.error("[Shopee GraphQL] request failed", JSON.stringify({
+      page: variables.page,
+      limit: variables.limit,
+      hasKeyword: Boolean(input.keyword),
+      hasCategory: Boolean(input.categoryId),
+      errors,
+      requestId
+    }));
+    const message = errors.map((error: any) => error.message).join("; ");
     throw new Error(`Erro Shopee GraphQL: ${message}`);
   }
   const result = json.data?.productOfferV2;
