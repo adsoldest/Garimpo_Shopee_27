@@ -30,7 +30,7 @@ type SearchInput = {
   categoryId?: number;
   page?: number;
   limit?: number;
-  sort?: "relevance" | "sales" | "commission" | "commission_rate" | "catalog";
+  sort?: "relevance" | "sales" | "rating" | "commission" | "commission_rate" | "catalog";
 };
 
 const query = `query ProductOffers(
