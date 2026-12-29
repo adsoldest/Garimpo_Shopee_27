@@ -211,6 +211,12 @@ app.get("/api/best-sellers", async (req, res) => {
     let pagesRead = 0;
     let hasNextPage = false;
     for (let page = 1; page <= pageLimit; page++) {
+      console.info("[best-sellers] consultando página", JSON.stringify({
+        page,
+        limit,
+        hasKeyword: Boolean(keyword),
+        hasCategory: Boolean(categoryId)
+      }));
       const result = await searchShopeeProducts({ page, limit, sort: "catalog", ...(categoryId ? { categoryId } : {}), ...(keyword ? { keyword } : {}) });
       pagesRead++;
       for (const p of result.products) {
