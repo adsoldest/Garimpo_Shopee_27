@@ -9,7 +9,7 @@ type Product = {
   itemId: string; productName: string; imageUrl: string;
   priceMin: number; priceMax: number; commissionRate: number;
   commission: number; sales: number; productLink: string; offerLink: string;
-  periodStartTime: number; shopName: string; ratingStar: number;
+  periodStartTime: number; shopName: string; ratingStar: number; productCatIds?: number[];
 };
 
 const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -85,6 +85,14 @@ export default function App() {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState("");
+  function categoryPath(product: Product) {
+    const ids = Array.isArray(product.productCatIds) ? product.productCatIds : [];
+    for (let index = ids.length - 1; index >= 0; index--) {
+      const match = categories.find(category => category.id === Number(ids[index]));
+      if (match) return match.path;
+    }
+    return "Categoria não informada";
+  }
   useEffect(() => {
     let active = true;
     fetch("/api/categories").then(async response => {
@@ -395,7 +403,7 @@ export default function App() {
     <section className="product-grid">
       {products.map(p => <article className="product-card" key={p.itemId}>
         <div className="product-image">{p.imageUrl ? <img src={p.imageUrl} alt={p.productName} loading="lazy"/> : <span>Sem imagem</span>}<button className={selectedIds.has(p.itemId) ? "heart active" : "heart"} onClick={() => toggle(p)} aria-label="Selecionar produto">{selectedIds.has(p.itemId) ? "♥" : "♡"}</button></div>
-        <div className="product-info"><small>{p.shopName || "Oferta Shopee"}</small><h3>{p.productName}</h3>
+        <div className="product-info"><small>{p.shopName || "Oferta Shopee"}</small><h3>{p.productName}</h3><small className="product-category">{categoryPath(p)}</small>
           <div className="price">{p.priceMin === p.priceMax ? money(p.priceMin) : `${money(p.priceMin)} – ${money(p.priceMax)}`}</div>
           <div className="metrics"><div><small>Comissão</small><b>{money(p.commission)}</b><span>{percent(p.commissionRate)}</span></div><div><small>Vendas</small><b>{p.sales.toLocaleString("pt-BR")}</b></div></div>
           <div className="card-actions"><button className="save" onClick={() => toggle(p)}>{selectedIds.has(p.itemId) ? "Remover" : "Selecionar"}</button><div className="link-actions"><a href={affiliateLink(p)} target="_blank" rel="noreferrer">Ver na Shopee ↗</a><button type="button" className="copy-link" onClick={() => copyLink(affiliateLink(p), `product-${p.itemId}`)} aria-label="Copiar link do produto" title="Copiar link do produto">{copiedLink === `product-${p.itemId}` ? "✓" : "🔗"}</button></div></div>

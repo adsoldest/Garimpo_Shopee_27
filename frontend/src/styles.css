@@ -76,3 +76,8 @@
 /* Corrige a legibilidade dos preços no tema escuro */
 :root[data-theme="dark"] .price{color:#f5eee8}
 :root[data-theme="dark"] .best-sellers-panel .price{color:#f5eee8}
+
+
+/* Categoria exibida nos cartões da pesquisa tradicional */
+.product-info>.product-category{display:block;margin-top:-4px;color:#76695f;font-size:11px;line-height:1.4}
+:root[data-theme="dark"] .product-info>.product-category{color:#c0b3a8}
