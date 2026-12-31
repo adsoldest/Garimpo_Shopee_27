@@ -81,3 +81,8 @@
 /* Categoria exibida nos cartões da pesquisa tradicional */
 .product-info>.product-category{display:block;margin-top:-4px;color:#76695f;font-size:11px;line-height:1.4}
 :root[data-theme="dark"] .product-info>.product-category{color:#c0b3a8}
+
+
+/* Avaliação do produto na pesquisa tradicional */
+.product-info>.product-rating{display:block;margin-top:-3px;color:#a66a16;font-size:11px;font-weight:700;line-height:1.4}
+:root[data-theme="dark"] .product-info>.product-rating{color:#f0bd65}
